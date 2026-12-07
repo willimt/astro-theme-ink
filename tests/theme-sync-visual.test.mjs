@@ -200,3 +200,39 @@ test('cancelling an active build releases its job and removes both temporary tre
   assert.equal(fs.existsSync(workspace), false)
   assert.equal(fs.readFileSync(path.join(opts.target, 'dist/index.html'), 'utf8'), 'live build')
 })
+
+test('visual comparison applies acceptLocal and acceptTheme choices in isolation without modifying the blog', async (t) => {
+  const opts = fixture(t)
+  put(opts.target, 'src/components/PostCard.astro', 'local custom')
+  const result = await buildVisualComparison({
+    ...opts,
+    acceptTheme: ['src/components/PostCard.astro'],
+    beforeBase: '/v/before',
+    afterBase: '/v/after'
+  })
+  t.after(result.cleanup)
+  assert.equal(
+    fs.readFileSync(path.join(result.beforeDir, 'index.html'), 'utf8'),
+    'local custom | local uncommitted post | site-specific | /v/before'
+  )
+  assert.equal(
+    fs.readFileSync(path.join(result.afterDir, 'index.html'), 'utf8'),
+    'after | local uncommitted post | site-specific | /v/after'
+  )
+  assert.equal(
+    fs.readFileSync(path.join(opts.target, 'src/components/PostCard.astro'), 'utf8'),
+    'local custom'
+  )
+
+  const keepLocal = await buildVisualComparison({
+    ...opts,
+    acceptLocal: ['src/components/PostCard.astro'],
+    beforeBase: '/v/before',
+    afterBase: '/v/after'
+  })
+  t.after(keepLocal.cleanup)
+  assert.equal(
+    fs.readFileSync(path.join(keepLocal.afterDir, 'index.html'), 'utf8'),
+    'local custom | local uncommitted post | site-specific | /v/after'
+  )
+})

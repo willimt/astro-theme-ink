@@ -423,7 +423,9 @@ function main() {
   }
   if (conflicts.length) {
     console.log(
-      `\n${conflicts.length} file(s) need review. Nothing written. Use --accept-local after manual merging, or --accept-theme to take the whole theme file.`
+      `\n${conflicts.length} file(s) need review. Nothing written. Use --accept-local after manual merging, or --accept-theme to take the whole theme file.\n` +
+        conflicts.map((name) => `  - ${name}`).join('\n') +
+        '\nNote: exit code 2 means manual review is required before syncing (or run `pnpm theme:sync:ui` to resolve interactively).'
     )
     process.exitCode = 2
     return

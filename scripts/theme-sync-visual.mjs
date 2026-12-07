@@ -237,6 +237,8 @@ export async function buildVisualComparison({
   source,
   target,
   init = false,
+  acceptLocal = [],
+  acceptTheme = [],
   beforeBase = '',
   afterBase = '',
   signal
@@ -270,6 +272,8 @@ export async function buildVisualComparison({
       '--apply'
     ]
     if (init) args.push('--init')
+    for (const name of acceptLocal) args.push('--accept-local', name)
+    for (const name of acceptTheme) args.push('--accept-theme', name)
     await run(process.execPath, args, after, process.env, signal)
 
     const beforeDeps = await dependencies(before)

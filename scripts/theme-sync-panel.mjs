@@ -96,8 +96,12 @@ function page(defaults) {
       .changes { display: grid; gap: .4rem; margin-top: 1rem; }
       .change { display: grid; grid-template-columns: 5.5rem 1fr; gap: .75rem; align-items: baseline; padding: .55rem .7rem; border-radius: .4rem; background: #f5f3ed; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .8rem; }
       .change strong { color: #9a5b38; font-size: .72rem; letter-spacing: .04em; }
-      details .change { display: list-item; cursor: pointer; overflow-wrap: anywhere; }
-      details .change strong { margin-inline-end: .75rem; }
+      .decision-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin-top: .85rem; padding: .6rem .75rem; border: 1px dashed #cbc8be; border-radius: .45rem; font-size: .84rem; color: #5f5b53; }
+      .decision-reset { min-height: 1.9rem; padding: .2rem .65rem; font-size: .8rem; font-weight: 600; }
+      details .change { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .75rem; cursor: pointer; overflow-wrap: anywhere; }
+      details .change strong { margin-inline-end: 0; }
+      details .change .change-name { flex: 1 1 12rem; min-width: 0; }
+      .decision-select { min-height: 2rem; padding: .2rem .5rem; border: 1px solid #cbc8be; border-radius: .4rem; background: #fffefa; color: inherit; font-family: inherit; font-size: .78rem; }
       .file-diff { min-width: 0; padding: 0 .7rem .7rem; }
       .file-diff h3 { margin: 1rem 0 .35rem; font-size: .88rem; }
       .file-diff pre { margin: 0; white-space: pre; }
@@ -118,7 +122,7 @@ function page(defaults) {
       .visual-screen iframe { position: absolute; inset: 0 auto auto 0; display: block; border: 0; transform-origin: top left; }
       @media (max-width: 42rem) { .visual-panel { width: 100%; margin-inline: 0; } .visual-tools { gap: .6rem; } }
       code { border-radius: .25rem; background: #ece9e0; padding: .12rem .28rem; color: #514d45; }
-      @media (prefers-color-scheme: dark) { body { background: #1d1d1b; color: #e9e6dc; } p, .notice { color: #b9b5aa; } .panel { border-color: #42413b; background: #262522; box-shadow: none; } label { color: #dedbd2; } input[type="text"] { border-color: #5c5a51; background: #1c1c1a; color: #efede5; } .result { border-color: #42413b; } .badge { border-color: #59574f; color: #c7c3b9; } .change { background: #30302c; } code { background: #373630; color: #e5e1d7; } }
+      @media (prefers-color-scheme: dark) { body { background: #1d1d1b; color: #e9e6dc; } p, .notice { color: #b9b5aa; } .panel { border-color: #42413b; background: #262522; box-shadow: none; } label { color: #dedbd2; } input[type="text"], .decision-select { border-color: #5c5a51; background: #1c1c1a; color: #efede5; } .result { border-color: #42413b; } .badge { border-color: #59574f; color: #c7c3b9; } .change { background: #30302c; } .decision-bar { border-color: #59574f; color: #c7c3b9; } code { background: #373630; color: #e5e1d7; } }
       @media (max-width: 42rem) { main { width: min(100% - 1.25rem, 62rem); padding-top: 2rem; } .fields { grid-template-columns: 1fr; } .change { grid-template-columns: 1fr; gap: .2rem; } }
     </style>
   </head>
@@ -162,7 +166,7 @@ function page(defaults) {
           <figure data-sample="after"><figcaption>应用主题更新后</figcaption><div class="visual-screen"><iframe title="应用主题更新后的静态外观预览" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe></div></figure>
         </div>
       </section>
-      <p class="hint">需要手动解决的 <code>REVIEW</code> 或 <code>CONFLICT</code>，请按 <code>docs/theme-sync.md</code> 处理后重新预览。</p>
+      <p class="hint">出现 <code>REVIEW</code> 或 <code>CONFLICT</code> 时，可展开查看差异并直接在面板中选择保留博客版或采用主题版，选完后重新「预览同步」即可解锁「生成外观对比」和「应用已预览的变更」；也可以手工合入文件后选择保留博客版。CLI 说明见 <code>docs/theme-sync.md</code>。</p>
     </main>
     <script>
       const token = ${JSON.stringify(token)}
@@ -186,12 +190,17 @@ function page(defaults) {
       let previewed = false
       let previewKey = ''
       let pages = []
+      const decisions = new Map()
+      const reviewedKinds = new Set(['REVIEW', 'CONFLICT', 'KEEP LOCAL (REVIEWED)', 'USE THEME (REVIEWED)'])
+      const chosenFiles = (choice) => [...decisions.entries()].filter(([, v]) => v === choice).map(([name]) => name).sort()
       const payload = (action) => ({
         action,
         source: document.querySelector('#source').value,
         target: document.querySelector('#target').value,
         init: document.querySelector('#init').checked,
-        allowDirty: document.querySelector('#allow-dirty').checked
+        allowDirty: document.querySelector('#allow-dirty').checked,
+        acceptLocal: chosenFiles('local'),
+        acceptTheme: chosenFiles('theme')
       })
       const setBusy = (busy) => {
         preview.disabled = busy
@@ -306,6 +315,7 @@ function page(defaults) {
         } finally { setBusy(false) }
       })
       options.forEach((input) => input.addEventListener('input', () => {
+        if (input.id !== 'allow-dirty') decisions.clear()
         if (!previewed && result.style.display !== 'block') return
         previewed = false
         previewKey = ''
@@ -325,15 +335,77 @@ function page(defaults) {
           summary.append(badge)
         }
         changes.replaceChildren()
+        const reviewItems = data.changes.filter((item) => reviewedKinds.has(item.kind))
+        const statusText = document.createElement('span')
+        const resetBtn = document.createElement('button')
+        resetBtn.type = 'button'
+        resetBtn.className = 'decision-reset'
+        resetBtn.textContent = '重置选择'
+        const updateDecisionBar = () => {
+          const pending = reviewItems.filter((item) => !decisions.has(item.name)).length
+          statusText.textContent = pending
+            ? '还有 ' + pending + ' 个文件待选择处理方式；选完后点击「预览同步」即可解锁对比与应用。'
+            : '所有待核对文件已选定；点击「预览同步」确认后即可生成外观对比或应用。'
+          resetBtn.hidden = decisions.size === 0
+        }
+        if (reviewItems.length > 0) {
+          const bar = document.createElement('div')
+          bar.className = 'decision-bar'
+          updateDecisionBar()
+          resetBtn.addEventListener('click', () => {
+            decisions.clear()
+            for (const select of changes.querySelectorAll('.decision-select')) select.value = ''
+            previewed = false
+            previewKey = ''
+            clearVisual()
+            setBusy(false)
+            updateDecisionBar()
+            notice.className = 'notice'
+            notice.textContent = '已重置处理选择，请重新预览。'
+          })
+          bar.append(statusText, resetBtn)
+          changes.append(bar)
+        }
         for (const item of data.changes) {
-          const expandable = data.reviewId && (item.kind === 'REVIEW' || item.kind === 'CONFLICT')
+          const isReviewItem = reviewedKinds.has(item.kind)
+          const expandable = Boolean(data.reviewId && isReviewItem)
           const row = document.createElement(expandable ? 'summary' : 'div')
           row.className = 'change'
           const kind = document.createElement('strong')
           kind.textContent = item.kind
           const name = document.createElement('span')
+          name.className = 'change-name'
           name.textContent = item.name
           row.append(kind, name)
+          if (isReviewItem) {
+            const select = document.createElement('select')
+            select.className = 'decision-select'
+            select.setAttribute('aria-label', '选择 ' + item.name + ' 的处理方式')
+            for (const [val, label] of [
+              ['', '待决定'],
+              ['local', '保留博客版 (--accept-local)'],
+              ['theme', '采用主题版 (--accept-theme)']
+            ]) select.add(new Option(label, val))
+            const initialChoice = decisions.get(item.name) ?? (item.kind === 'KEEP LOCAL (REVIEWED)' ? 'local' : item.kind === 'USE THEME (REVIEWED)' ? 'theme' : '')
+            if (initialChoice) decisions.set(item.name, initialChoice)
+            select.value = initialChoice
+            select.addEventListener('click', (event) => event.stopPropagation())
+            select.addEventListener('change', () => {
+              if (select.value) decisions.set(item.name, select.value)
+              else decisions.delete(item.name)
+              previewed = false
+              previewKey = ''
+              clearVisual()
+              setBusy(false)
+              updateDecisionBar()
+              const pending = reviewItems.filter((entry) => !decisions.has(entry.name)).length
+              notice.className = 'notice'
+              notice.textContent = pending
+                ? '已更新选择，还有 ' + pending + ' 个文件待决定。'
+                : '处理方式已全部选定，请点击「预览同步」解锁对比与应用。'
+            })
+            row.append(select)
+          }
           if (expandable) {
             const details = document.createElement('details')
             const content = document.createElement('div')
@@ -375,6 +447,7 @@ function page(defaults) {
             changes.append(details)
           } else changes.append(row)
         }
+        if (reviewItems.length > 0) updateDecisionBar()
         log.textContent = data.log
       }
       const run = async (action) => {
@@ -438,6 +511,18 @@ function response(reply, status, value) {
   reply.end(JSON.stringify(value))
 }
 
+function normalizeChoices(value, label) {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) throw new Error(`Invalid ${label} list.`)
+  const unique = new Set()
+  for (const item of value) {
+    if (typeof item !== 'string' || !item || item.includes('\0'))
+      throw new Error(`Invalid ${label} entry.`)
+    unique.add(item)
+  }
+  return [...unique].sort()
+}
+
 function requestOptions(input) {
   if (!input || typeof input !== 'object') throw new Error('Invalid request.')
   if (!['preview', 'apply', 'visual'].includes(input.action))
@@ -446,12 +531,21 @@ function requestOptions(input) {
     throw new Error('Theme and blog directories are required.')
   if (input.source.includes('\0') || input.target.includes('\0'))
     throw new Error('Invalid directory.')
+  const acceptLocal = normalizeChoices(input.acceptLocal, 'acceptLocal')
+  const acceptTheme = normalizeChoices(input.acceptTheme, 'acceptTheme')
+  const localSet = new Set(acceptLocal)
+  for (const name of acceptTheme) {
+    if (localSet.has(name))
+      throw new Error(`File cannot be marked for both local and theme: ${name}`)
+  }
   return {
     action: input.action,
     source: path.resolve(input.source),
     target: path.resolve(input.target),
     init: input.init === true,
-    allowDirty: input.allowDirty === true
+    allowDirty: input.allowDirty === true,
+    acceptLocal,
+    acceptTheme
   }
 }
 
@@ -483,6 +577,10 @@ function runSync(opts) {
     const args = [syncScript, '--source', opts.source, '--target', opts.target]
     if (opts.init) args.push('--init')
     if (opts.allowDirty) args.push('--allow-dirty')
+    if (opts.action !== 'diff') {
+      for (const name of opts.acceptLocal ?? []) args.push('--accept-local', name)
+      for (const name of opts.acceptTheme ?? []) args.push('--accept-theme', name)
+    }
     if (opts.action === 'apply') args.push('--apply')
     if (opts.action === 'diff') args.push('--diff', opts.name)
     const child = spawn(process.execPath, args, { cwd: opts.source, windowsHide: true })
@@ -705,14 +803,16 @@ const server = http.createServer(async (request, reply) => {
       const parsed = parseLog(result.log)
       const ok = result.status === 0
       if (opts.action === 'preview' && ok) previewKey = key
-      if (opts.action === 'preview' && result.status === 2) {
-        const unresolved = parsed.changes.filter(
-          ({ kind }) => kind === 'REVIEW' || kind === 'CONFLICT'
+      if (opts.action === 'preview' && (ok || result.status === 2)) {
+        const reviewable = parsed.changes.filter(({ kind }) =>
+          ['REVIEW', 'CONFLICT', 'KEEP LOCAL (REVIEWED)', 'USE THEME (REVIEWED)'].includes(kind)
         )
-        review = {
-          id: randomBytes(16).toString('hex'),
-          opts,
-          names: new Set(unresolved.map(({ name }) => name))
+        if (reviewable.length > 0) {
+          review = {
+            id: randomBytes(16).toString('hex'),
+            opts,
+            names: new Set(reviewable.map(({ name }) => name))
+          }
         }
       }
       response(reply, ok ? 200 : 422, {

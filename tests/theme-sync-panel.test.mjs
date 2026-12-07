@@ -228,3 +228,80 @@ test('visual comparison serves both snapshots from the reviewed options and expi
   assert.equal((await action('preview')).status, 200)
   assert.equal((await fetch(url + result.pages[0].after)).status, 404)
 })
+
+test('panel resolves REVIEW/CONFLICT choices in preview, visual comparison and apply', async (t) => {
+  const { source, target, url, request } = await panelFixture(t)
+  const body = { source, target, init: false, allowDirty: true }
+  const action = (action, fields) => request({ ...body, action, ...fields })
+  assert.equal((await action('apply', { init: true })).status, 200)
+
+  put(source, 'src/components/PostCard.astro', 'theme updated\n')
+  put(target, 'src/components/PostCard.astro', 'blog custom\n')
+  put(target, 'node_modules/astro/package.json', '{"name":"astro","bin":{"astro":"cli.mjs"}}')
+  put(
+    target,
+    'node_modules/astro/cli.mjs',
+    `
+    import fs from 'node:fs'
+    import path from 'node:path'
+    const dir = process.argv[process.argv.indexOf('--outDir') + 1]
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'index.html'), fs.readFileSync('src/components/PostCard.astro', 'utf8'))
+  `
+  )
+
+  const conflict = await (await action('preview')).json()
+  assert.equal(conflict.ok, false)
+  assert.deepEqual(
+    conflict.changes.find((c) => c.name === 'src/components/PostCard.astro'),
+    { kind: 'CONFLICT', name: 'src/components/PostCard.astro' }
+  )
+
+  assert.equal(
+    (
+      await action('preview', {
+        acceptLocal: ['src/components/PostCard.astro'],
+        acceptTheme: ['src/components/PostCard.astro']
+      })
+    ).status,
+    400
+  )
+
+  const resolved = await (
+    await action('preview', { acceptTheme: ['src/components/PostCard.astro'] })
+  ).json()
+  assert.equal(resolved.ok, true)
+  assert.deepEqual(
+    resolved.changes.find((c) => c.name === 'src/components/PostCard.astro'),
+    { kind: 'USE THEME (REVIEWED)', name: 'src/components/PostCard.astro' }
+  )
+  assert.equal(
+    (
+      await request({
+        action: 'diff',
+        reviewId: resolved.reviewId,
+        name: 'src/components/PostCard.astro'
+      })
+    ).status,
+    200
+  )
+
+  assert.equal((await action('visual')).status, 409)
+  const visual = await (
+    await action('visual', { acceptTheme: ['src/components/PostCard.astro'] })
+  ).json()
+  assert.equal(visual.ok, true)
+  assert.match(await (await fetch(url + visual.pages[0].before)).text(), /blog custom/)
+  assert.match(await (await fetch(url + visual.pages[0].after)).text(), /theme updated/)
+  assert.equal(
+    fs.readFileSync(path.join(target, 'src/components/PostCard.astro'), 'utf8'),
+    'blog custom\n'
+  )
+
+  const applied = await action('apply', { acceptTheme: ['src/components/PostCard.astro'] })
+  assert.equal(applied.status, 200)
+  assert.equal(
+    fs.readFileSync(path.join(target, 'src/components/PostCard.astro'), 'utf8'),
+    'theme updated\n'
+  )
+})
