@@ -1,6 +1,7 @@
 ---
 import { SOCIAL_ICONS, withBase } from '@/utils'
 import { config } from '@/site-config'
+import { ui } from '@/utils/locale'
 import SitePageview from '@/components/SitePageview.astro'
 import FooterQuote from '@/components/FooterQuote.astro'
 
@@ -15,57 +16,57 @@ const footerLink =
   'inline-flex min-h-6 items-center underline-offset-4 transition-colors hover:text-accent hover:underline focus-visible:text-accent focus-visible:underline'
 ---
 
-<footer
-  class="not-prose border-t border-line/60 py-7 text-xs leading-relaxed text-ink-soft sm:py-8"
->
+<footer class="not-prose border-t border-line/60 py-7 text-xs leading-relaxed text-ink-soft sm:py-8">
   <div class="mx-auto max-w-[47.5rem]">
     {config.footer.showQuote && <FooterQuote />}
 
     <div class="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
       <p>{copyright}</p>
-      {
-        socialItems.length > 0 && (
-          <nav aria-label="Social links" class="flex items-center gap-1">
-            {socialItems.map((item) => (
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={item.label}
-                title={item.label}
-                class="inline-flex size-8 items-center justify-center transition-colors hover:text-accent focus-visible:text-accent"
-              >
-                <span class={`${item.icon} size-4`} aria-hidden="true" />
-              </a>
-            ))}
-          </nav>
-        )
-      }
+      {socialItems.length > 0 && (
+        <nav aria-label={ui('Social links', '社交链接')} class="flex items-center gap-1">
+          {socialItems.map((item) => (
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={item.label}
+              title={item.label}
+              class="inline-flex size-8 items-center justify-center transition-colors hover:text-accent focus-visible:text-accent"
+            >
+              <span class={`${item.icon} size-4`} aria-hidden="true" />
+            </a>
+          ))}
+        </nav>
+      )}
     </div>
 
     <div class="mt-2 flex flex-col items-center gap-2 sm:flex-row sm:justify-between sm:gap-4">
-      {
-        footerLinks.length > 0 && (
-          <nav
-            aria-label="Footer links"
-            class="flex flex-wrap justify-center gap-x-4 gap-y-1 sm:justify-start"
-          >
-            {footerLinks.map((link) => (
-              <a href={withBase(link.url)} class={footerLink}>
+      {footerLinks.length > 0 && (
+        <nav
+          aria-label={ui('Footer links', '页脚链接')}
+          class="flex flex-wrap justify-center gap-x-4 gap-y-1 sm:justify-start"
+        >
+          {footerLinks.map((link) => {
+            const external = /^https?:\/\//i.test(link.url)
+            return (
+              <a
+                href={withBase(link.url)}
+                class={footerLink}
+                target={external ? '_blank' : undefined}
+                rel={external ? 'noreferrer' : undefined}
+              >
                 {link.title}
               </a>
-            ))}
-          </nav>
-        )
-      }
+            )
+          })}
+        </nav>
+      )}
       <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:ms-auto">
         <span>
-          Powered by <a
-            href="https://astro.build"
-            target="_blank"
-            rel="noreferrer"
-            class={footerLink}>Astro</a
-          >
+          Powered by{' '}
+          <a href="https://astro.build" target="_blank" rel="noreferrer" class={footerLink}>
+            Astro
+          </a>
         </span>
         <SitePageview />
       </div>

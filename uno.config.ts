@@ -87,6 +87,7 @@ const typography: TypographyOptions = {
       'font-weight': '500',
       padding: '0.06em 0.24em',
       'border-radius': '0.2em',
+      border: '1px solid hsl(var(--line) / 0.65)',
       'background-color': 'hsl(var(--wash) / 0.75)',
       'box-decoration-break': 'clone',
       'white-space': 'pre-wrap',
@@ -260,7 +261,7 @@ export default defineConfig({
       'inline-flex min-h-6 items-center gap-1 text-xs text-ink-soft underline-offset-4 transition-colors duration-200 hover:text-accent hover:underline focus-visible:text-accent focus-visible:underline',
     // Paper card
     'paper-card':
-      'rounded-xl border border-line bg-card/60 transition-all duration-300 hover:border-accent/40 hover:shadow-sm',
+      'rounded-lg border border-line bg-card/60 transition-all duration-300 hover:border-accent/40 hover:shadow-sm',
     // Pill chip (tags, meta)
     chip: 'inline-flex items-center gap-1 rounded-full border border-line bg-wash px-2.5 py-0.5 text-xs text-ink-soft transition-colors duration-200 hover:border-accent/50 hover:text-accent',
     // Text link with underline animation

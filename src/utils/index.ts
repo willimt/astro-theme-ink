@@ -22,11 +22,13 @@ export function cn(...classes: Array<string | false | null | undefined>): string
  *  (`https://…`) and relative / hash paths pass through untouched. */
 export function withBase(path: string): string {
   if (!path.startsWith('/')) return path
-  const base = import.meta.env.BASE_URL
-  if (base === '/' || base === '') return path
+  const base = import.meta.env?.BASE_URL ?? ''
+  if (base === '/' || base === '' || !base) return path
   const normalized = base.endsWith('/') ? base : `${base}/`
   return `${normalized}${path.replace(/^\//, '')}`
 }
+
+export { tagSlug, tagUrl } from './post-navigation'
 
 /** Format a date using the site locale, e.g. "August 16, 2026". */
 export function formatDate(

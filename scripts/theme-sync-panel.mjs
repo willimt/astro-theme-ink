@@ -4,6 +4,7 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { randomBytes } from 'node:crypto'
+import { buildVisualComparison } from './theme-sync-visual.mjs'
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const themeRoot = path.resolve(scriptDir, '..')
@@ -87,7 +88,7 @@ function page(defaults) {
       button:focus-visible { outline: 2px solid #9a5b38; outline-offset: 3px; }
       button:disabled { cursor: wait; opacity: .55; }
       .notice { margin: 1rem 0 0; min-height: 1.5rem; color: #67655f; font-size: .92rem; }
-      .notice.error { color: #a33c2d; }
+      .notice.error { color: #a33c2d; white-space: pre-wrap; overflow-wrap: anywhere; }
       .notice.ok { color: #496b48; }
       .result { display: none; margin-top: 1.5rem; border-top: 1px solid #e4e1da; padding-top: 1.25rem; }
       .summary { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
@@ -104,6 +105,18 @@ function page(defaults) {
       .diff-remove { color: #efbcaa; }
       pre { max-height: 18rem; overflow: auto; margin: 1rem 0 0; padding: 1rem; border-radius: .5rem; background: #292825; color: #dedbd2; font: .78rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; }
       .hint { margin-top: 2rem; font-size: .85rem; }
+      .visual-panel { width: min(102rem, calc(100vw - 2rem)); margin-inline-start: calc((100% - min(102rem, 100vw - 2rem)) / 2); }
+      .visual-tools { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem 1rem; margin: 1rem 0; }
+      .visual-tools label { min-width: 6rem; max-width: 100%; }
+      .visual-tools select { min-width: 0; max-width: 100%; min-height: 2.35rem; padding: .3rem .5rem; color: inherit; font: inherit; background: transparent; border: 1px solid #96938a; border-radius: .4rem; }
+      .visual-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+      .visual-pair[data-side="before"], .visual-pair[data-side="after"] { grid-template-columns: minmax(0, 1fr); }
+      .visual-pair[data-side="before"] [data-sample="after"], .visual-pair[data-side="after"] [data-sample="before"] { display: none; }
+      .visual-pair figure { min-width: 0; margin: 0; }
+      .visual-pair figcaption { margin-bottom: .4rem; font-size: .85rem; font-weight: 600; }
+      .visual-screen { position: relative; width: 100%; max-width: var(--frame-width); aspect-ratio: var(--frame-ratio); overflow: hidden; outline: 1px solid #96938a; border-radius: .35rem; background: #f8f7f3; }
+      .visual-screen iframe { position: absolute; inset: 0 auto auto 0; display: block; border: 0; transform-origin: top left; }
+      @media (max-width: 42rem) { .visual-panel { width: 100%; margin-inline: 0; } .visual-tools { gap: .6rem; } }
       code { border-radius: .25rem; background: #ece9e0; padding: .12rem .28rem; color: #514d45; }
       @media (prefers-color-scheme: dark) { body { background: #1d1d1b; color: #e9e6dc; } p, .notice { color: #b9b5aa; } .panel { border-color: #42413b; background: #262522; box-shadow: none; } label { color: #dedbd2; } input[type="text"] { border-color: #5c5a51; background: #1c1c1a; color: #efede5; } .result { border-color: #42413b; } .badge { border-color: #59574f; color: #c7c3b9; } .change { background: #30302c; } code { background: #373630; color: #e5e1d7; } }
       @media (max-width: 42rem) { main { width: min(100% - 1.25rem, 62rem); padding-top: 2rem; } .fields { grid-template-columns: 1fr; } .change { grid-template-columns: 1fr; gap: .2rem; } }
@@ -125,6 +138,7 @@ function page(defaults) {
         </div>
         <div class="actions">
           <button id="preview" type="submit" class="primary">预览同步</button>
+          <button id="visual-build" type="button" disabled>生成外观对比</button>
           <button id="apply" type="button">应用已预览的变更</button>
         </div>
         <p id="notice" class="notice" aria-live="polite">预览不会写入任何文件。</p>
@@ -135,6 +149,19 @@ function page(defaults) {
           <pre id="log"></pre>
         </section>
       </form>
+      <section class="panel visual-panel" id="visual-panel" aria-labelledby="visual-title" hidden>
+        <h2 id="visual-title" tabindex="-1">升级前后外观</h2>
+        <div class="visual-tools">
+          <label>比较页面<select id="visual-page"></select></label>
+          <label>预览尺寸<select id="visual-device"><option value="desktop">桌面 · 1440 × 900</option><option value="mobile">手机 · 390 × 844</option></select></label>
+          <label>配色模式<select id="visual-mode"><option value="light">浅色</option><option value="dark">深色</option></select></label>
+          <label>显示方式<select id="visual-side"><option value="both">并排对比</option><option value="before">只看当前</option><option value="after">只看更新后</option></select></label>
+        </div>
+        <div class="visual-pair" id="visual-pair">
+          <figure data-sample="before"><figcaption>当前博客</figcaption><div class="visual-screen"><iframe title="当前博客的静态外观预览" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe></div></figure>
+          <figure data-sample="after"><figcaption>应用主题更新后</figcaption><div class="visual-screen"><iframe title="应用主题更新后的静态外观预览" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe></div></figure>
+        </div>
+      </section>
       <p class="hint">需要手动解决的 <code>REVIEW</code> 或 <code>CONFLICT</code>，请按 <code>docs/theme-sync.md</code> 处理后重新预览。</p>
     </main>
     <script>
@@ -147,8 +174,18 @@ function page(defaults) {
       const summary = document.querySelector('#summary')
       const changes = document.querySelector('#changes')
       const log = document.querySelector('#log')
+      const buildVisual = document.querySelector('#visual-build')
+      const visualPanel = document.querySelector('#visual-panel')
+      const pair = document.querySelector('#visual-pair')
+      const pageChoice = document.querySelector('#visual-page')
+      const device = document.querySelector('#visual-device')
+      const mode = document.querySelector('#visual-mode')
+      const side = document.querySelector('#visual-side')
+      const frames = [...pair.querySelectorAll('iframe')]
+      const options = [...form.querySelectorAll('input')]
       let previewed = false
       let previewKey = ''
+      let pages = []
       const payload = (action) => ({
         action,
         source: document.querySelector('#source').value,
@@ -158,8 +195,126 @@ function page(defaults) {
       })
       const setBusy = (busy) => {
         preview.disabled = busy
-        apply.disabled = busy
+        apply.disabled = busy || !previewed
+        buildVisual.disabled = busy || !previewed
+        for (const input of options) input.disabled = busy
       }
+      const clearVisual = () => {
+        visualPanel.hidden = true
+        pages = []
+        pageChoice.replaceChildren()
+        for (const frame of frames) frame.removeAttribute('src')
+      }
+      const compact = window.matchMedia('(max-width: 54rem)')
+      if (compact.matches) device.value = 'mobile'
+      let scrollFraction = 0
+      const alignScroll = (frame) => {
+        const scroller = frame.contentDocument?.scrollingElement
+        if (!scroller || !frame.getClientRects().length) return
+        const top = Math.max(0, scroller.scrollHeight - scroller.clientHeight) * scrollFraction
+        if (Math.abs(scroller.scrollTop - top) > 1) scroller.scrollTo({ top, behavior: 'instant' })
+      }
+      const chooseLayout = () => {
+        side.querySelector('[value="both"]').disabled = compact.matches
+        if (compact.matches && side.value === 'both') side.value = 'after'
+        pair.dataset.side = side.value
+        frames.forEach(alignScroll)
+      }
+      compact.addEventListener('change', chooseLayout)
+      side.addEventListener('change', chooseLayout)
+      chooseLayout()
+      const fitFrames = () => {
+        const [width, height] = device.value === 'desktop' ? [1440, 900] : [390, 844]
+        pair.style.setProperty('--frame-ratio', width + ' / ' + height)
+        pair.style.setProperty('--frame-width', width + 'px')
+        for (const frame of frames) {
+          frame.style.width = width + 'px'
+          frame.style.height = height + 'px'
+          frame.style.transform = 'scale(' + frame.parentElement.getBoundingClientRect().width / width + ')'
+        }
+      }
+      const resize = new ResizeObserver(fitFrames)
+      frames.forEach((frame) => resize.observe(frame.parentElement))
+      device.addEventListener('change', fitFrames)
+      const setFrameTheme = (frame) => {
+        const root = frame.contentDocument?.documentElement
+        if (!root) return
+        const palette = root.dataset.defaultPalette || 'ink'
+        root.dataset.palette = palette
+        root.dataset.theme = mode.value
+        root.classList.toggle('dark', mode.value === 'dark')
+        root.classList.toggle('fresh', palette === 'fresh')
+        frame.style.colorScheme = mode.value
+        root.style.colorScheme = mode.value
+        root.style.backgroundColor = root.getAttribute('data-bg-' + palette + '-' + mode.value) || ''
+      }
+      mode.addEventListener('change', () => frames.forEach(setFrameTheme))
+      for (const frame of frames) {
+        frame.addEventListener('load', () => {
+          if (!frame.hasAttribute('src')) return
+          setFrameTheme(frame)
+          const doc = frame.contentDocument
+          // Keep scroll and text selection usable while the panel owns navigation.
+          for (const event of ['click', 'auxclick', 'submit']) {
+            doc?.addEventListener(event, (e) => e.preventDefault(), true)
+          }
+          alignScroll(frame)
+          doc?.addEventListener('scroll', () => {
+            const scroller = doc.scrollingElement
+            if (!scroller || !frame.getClientRects().length) return
+            const range = scroller.scrollHeight - scroller.clientHeight
+            if (range <= 0 || Math.abs(scroller.scrollTop - scrollFraction * range) <= 1) return
+            scrollFraction = Math.max(0, Math.min(1, scroller.scrollTop / range))
+            frames.forEach((other) => { if (other !== frame) alignScroll(other) })
+          }, { passive: true })
+        })
+      }
+      const displayPage = () => {
+        const page = pages[Number(pageChoice.value)]
+        if (!page) return
+        scrollFraction = 0
+        for (const frame of frames) frame.src = page[frame.closest('figure').dataset.sample]
+      }
+      pageChoice.addEventListener('change', displayPage)
+      buildVisual.addEventListener('click', async () => {
+        if (!previewed || previewKey !== JSON.stringify(payload('preview'))) return
+        clearVisual()
+        setBusy(true)
+        notice.className = 'notice'
+        notice.textContent = '正在分别构建当前博客和更新后的副本…'
+        try {
+          const response = await fetch('/api/sync', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-ink-sync-token': token },
+            body: JSON.stringify(payload('visual'))
+          })
+          const data = await response.json()
+          if (!response.ok || !data.ok) throw new Error(data.message || '无法生成外观对比。')
+          pages = data.pages
+          pages.forEach((page, index) => pageChoice.add(new Option(page.label, String(index))))
+          mode.value = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          visualPanel.hidden = false
+          fitFrames()
+          displayPage()
+          notice.className = 'notice ok'
+          notice.textContent = '外观对比已生成，可切换页面和预览尺寸。'
+          document.querySelector('#visual-title').focus()
+        } catch (error) {
+          clearVisual()
+          notice.className = 'notice error'
+          notice.textContent = '外观对比失败：' + error.message
+        } finally { setBusy(false) }
+      })
+      options.forEach((input) => input.addEventListener('input', () => {
+        if (!previewed && result.style.display !== 'block') return
+        previewed = false
+        previewKey = ''
+        clearVisual()
+        result.style.display = 'none'
+        setBusy(false)
+        notice.className = 'notice'
+        notice.textContent = '目录或选项已变更，请重新预览。'
+      }))
       const show = (data) => {
         result.style.display = 'block'
         summary.replaceChildren()
@@ -223,6 +378,7 @@ function page(defaults) {
         log.textContent = data.log
       }
       const run = async (action) => {
+        clearVisual()
         setBusy(true)
         notice.className = 'notice'
         notice.textContent = action === 'apply' ? '正在应用…' : '正在预览…'
@@ -245,6 +401,7 @@ function page(defaults) {
         } finally { setBusy(false) }
       }
       form.addEventListener('submit', (event) => { event.preventDefault(); run('preview') })
+      setBusy(false)
       apply.addEventListener('click', () => {
         if (!previewed || previewKey !== JSON.stringify(payload('preview'))) { notice.className = 'notice error'; notice.textContent = '目录或选项已变更，请重新预览。'; return }
         if (confirm('确认将预览中列出的主题变更写入博客目录？')) run('apply')
@@ -283,7 +440,8 @@ function response(reply, status, value) {
 
 function requestOptions(input) {
   if (!input || typeof input !== 'object') throw new Error('Invalid request.')
-  if (!['preview', 'apply'].includes(input.action)) throw new Error('Invalid sync action.')
+  if (!['preview', 'apply', 'visual'].includes(input.action))
+    throw new Error('Invalid sync action.')
   if (typeof input.source !== 'string' || typeof input.target !== 'string')
     throw new Error('Theme and blog directories are required.')
   if (input.source.includes('\0') || input.target.includes('\0'))
@@ -364,6 +522,71 @@ function openBrowser(url) {
 
 const defaults = panelOptions(process.argv.slice(2))
 let review
+let previewKey
+let comparison
+let building
+let busy = false
+
+async function clearComparison() {
+  const previous = comparison
+  comparison = undefined
+  await previous?.cleanup()
+}
+
+const assetTypes = new Map(
+  Object.entries({
+    '.html': 'text/html; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.ico': 'image/x-icon',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+    '.avif': 'image/avif',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+    '.ttf': 'font/ttf',
+    '.otf': 'font/otf'
+  })
+)
+
+async function serveComparison(request, reply) {
+  const snapshot = comparison
+  const match = /^\/visual\/([a-f0-9]+)\/(before|after)\/(.*)$/.exec(request.url.split('?')[0])
+  if (!snapshot || !match || match[1] !== snapshot.id) return false
+  const root = match[2] === 'before' ? snapshot.beforeDir : snapshot.afterDir
+  try {
+    const segments = decodeURIComponent(match[3]).split('/').filter(Boolean)
+    if (segments.some((s) => s.startsWith('.') || /[\\:\x00-\x1f]/.test(s))) return false
+    let file = path.join(root, ...segments)
+    if ((await fs.promises.stat(file)).isDirectory()) file = path.join(file, 'index.html')
+    const real = await fs.promises.realpath(file)
+    const relative = path.relative(root, real)
+    if (relative.startsWith('..') || path.isAbsolute(relative)) return false
+    const ext = path.extname(real).toLowerCase()
+    if (!assetTypes.has(ext)) return false
+    if (ext === '.html' && !snapshot.documents.has(relative.split(path.sep).join('/'))) return false
+    const content = await fs.promises.readFile(real)
+    reply.writeHead(200, {
+      'content-type': assetTypes.get(ext),
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      'x-dns-prefetch-control': 'off',
+      'content-security-policy':
+        "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-same-origin"
+    })
+    reply.end(content)
+    return true
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR', 'ENAMETOOLONG'].includes(error.code) || error instanceof URIError)
+      return false
+    throw error
+  }
+}
+
 const server = http.createServer(async (request, reply) => {
   // Reject DNS-rebinding requests: only the loopback host may use the panel.
   const hostHeader = request.headers.host || ''
@@ -380,6 +603,15 @@ const server = http.createServer(async (request, reply) => {
     reply.end(page(defaults))
     return
   }
+  if (request.method === 'GET' && request.url.startsWith('/visual/')) {
+    try {
+      if (await serveComparison(request, reply)) return
+      reply.writeHead(404).end()
+    } catch {
+      reply.writeHead(500).end()
+    }
+    return
+  }
   if (request.method === 'POST' && request.url === '/api/sync') {
     if (request.headers['x-ink-sync-token'] !== token) {
       response(reply, 403, {
@@ -391,8 +623,21 @@ const server = http.createServer(async (request, reply) => {
       })
       return
     }
+    let ownsOperation = false
     try {
       const input = await readJson(request)
+      if (busy) {
+        response(reply, 409, {
+          ok: false,
+          message: '面板正在运行任务，请稍后重试。',
+          log: '',
+          changes: [],
+          summary: {}
+        })
+        return
+      }
+      busy = true
+      ownsOperation = true
       if (input?.action === 'diff') {
         if (!review || input.reviewId !== review.id || !review.names.has(input.name)) {
           response(reply, 409, { message: '该文件不在当前待核对列表中，请重新预览。' })
@@ -404,10 +649,62 @@ const server = http.createServer(async (request, reply) => {
         return
       }
       const opts = requestOptions(input)
+      const key = JSON.stringify({ ...opts, action: 'preview' })
+      if (opts.action === 'visual') {
+        if (previewKey !== key) {
+          response(reply, 409, { ok: false, message: '请先用当前目录和选项完成同步预览。' })
+          return
+        }
+        await clearComparison()
+        const id = randomBytes(16).toString('hex')
+        const beforeBase = '/visual/' + id + '/before'
+        const afterBase = '/visual/' + id + '/after'
+        const controller = new AbortController()
+        building = controller
+        const cancel = () => controller.abort()
+        reply.once('close', cancel)
+        try {
+          const built = await buildVisualComparison({
+            ...opts,
+            beforeBase,
+            afterBase,
+            signal: controller.signal
+          })
+          if (controller.signal.aborted) {
+            await built.cleanup()
+            return
+          }
+          const routes = [
+            { path: built.home, label: '首页' },
+            ...built.articles.map(({ path, title }) => ({ path, label: title }))
+          ]
+          const documents = new Set(
+            routes.map((route) =>
+              path.posix.join(decodeURIComponent(route.path), 'index.html').slice(1)
+            )
+          )
+          comparison = { ...built, id, documents }
+          response(reply, 200, {
+            ok: true,
+            pages: routes.map(({ path, label }) => ({
+              label,
+              before: beforeBase + path,
+              after: afterBase + path
+            }))
+          })
+        } finally {
+          reply.off('close', cancel)
+          building = undefined
+        }
+        return
+      }
+      previewKey = undefined
       review = null
+      await clearComparison()
       const result = await runSync(opts)
       const parsed = parseLog(result.log)
       const ok = result.status === 0
+      if (opts.action === 'preview' && ok) previewKey = key
       if (opts.action === 'preview' && result.status === 2) {
         const unresolved = parsed.changes.filter(
           ({ kind }) => kind === 'REVIEW' || kind === 'CONFLICT'
@@ -439,12 +736,23 @@ const server = http.createServer(async (request, reply) => {
         changes: [],
         summary: {}
       })
+    } finally {
+      if (ownsOperation) busy = false
     }
     return
   }
   reply.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
   reply.end('Not found')
 })
+
+async function stop() {
+  building?.abort()
+  server.close()
+  server.closeAllConnections()
+  await clearComparison()
+}
+process.once('SIGINT', stop)
+process.once('SIGTERM', stop)
 
 server.listen({ host, port: defaults.port }, () => {
   const address = server.address()

@@ -14,6 +14,7 @@ export async function getStaticPaths() {
 const target = postUrl(Astro.props.postId)
 const title = ui('This article has moved', '文章已迁移')
 ---
+
 <!doctype html>
 <html lang={siteLanguage}>
   <head>
@@ -28,7 +29,11 @@ const title = ui('This article has moved', '文章已迁移')
       destination.hash = location.hash
       location.replace(destination.href)
     </script>
-    <noscript><meta http-equiv="refresh" content={`0;url=${target}`} /></noscript>
+    <noscript>
+      <meta http-equiv="refresh" content={`0;url=${target}`} />
+    </noscript>
   </head>
-  <body><a href={target}>{title}</a></body>
+  <body>
+    <a href={target}>{title}</a>
+  </body>
 </html>

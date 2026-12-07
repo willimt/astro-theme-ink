@@ -130,7 +130,7 @@ export const config: Config = {
     lang: 'en',
     favicon: '/favicon/favicon.ico',
     avatar: '/avatar.webp',
-    ogImage: '/og-card.svg',
+    ogImage: '/og-card.png',
     since: 2020,
     palette: 'fresh',
     theme: 'system',

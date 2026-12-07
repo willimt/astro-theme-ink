@@ -28,13 +28,15 @@
 
 - 博客列表、分页、标签、按年归档、RSS 和 sitemap
 - 站内搜索支持多个关键词、分享查询地址，以及从结果直达命中的小节
+- 正文里的站内文章链接支持旁读，手机底部和桌面页边可预览目标文章或小节
 - 亮色、暗色、跟随系统三种主题，首帧前完成设置；暖调 ink 与清爽 fresh 配色可独立切换
 - 配置驱动的首页：最近文章、教育经历、技能、标签云和友链区都可以按需开关
 - 桌面端吸顶目录、移动端折叠目录、阅读进度、阅读时长、上一篇 / 下一篇
 - 响应式本地封面图、正文图片懒加载，以及点击放大查看
 - Markdown 扩展：KaTeX 公式、Mermaid 图表、Shiki 高亮、行高亮 / diff、代码标题、复制按钮与超过 15 行自动折叠
 - 可选的 Waline 评论、单篇阅读量和页脚全站访问量
-- canonical、Open Graph / Twitter 元信息、JSON-LD BlogPosting、全文 RSS 与 sitemap
+- canonical、Open Graph / Twitter 元信息、JSON-LD BlogPosting、全文 RSS、`robots.txt` 与 sitemap（自动排除 `noindex` 页面）
+- 根据 `site.lang` 自动切换中英文界面，并为中文标题与引用内置思源宋体支持
 
 ## 环境要求
 
@@ -89,7 +91,7 @@ pnpm theme:sync --source ../astro-theme-ink --target . --apply
 pnpm theme:sync:ui
 ```
 
-它会打开 `http://127.0.0.1:4175`，在面板中填写目录、预览差异并确认应用。服务只监听本机；用 `--port 4300` 改端口，或用 `--no-open` 只输出地址。
+它会打开 `http://127.0.0.1:4175`。预览文件差异后，可点击「生成外观对比」，用博客自己的首页和文章比较升级前后的桌面与手机排版，再决定是否应用。服务只监听本机。用 `--port 4300` 改端口，或用 `--no-open` 只输出地址。
 
 ## 配置站点
 

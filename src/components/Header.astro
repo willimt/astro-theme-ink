@@ -23,23 +23,22 @@ function isActive(link: string): boolean {
     <a href={withBase('/')} class="group flex items-center gap-2" aria-label={config.site.title}>
       <span
         class="i-lucide-feather text-lg text-accent transition-transform duration-300 group-hover:-rotate-12"
-        aria-hidden="true"></span>
+        aria-hidden="true"
+      ></span>
       <span class="font-serif text-lg font-semibold tracking-wide">{config.site.title}</span>
     </a>
 
     <!-- Nav -->
     <nav class="hidden items-center gap-1 md:flex" aria-label={ui('Primary navigation', '主导航')}>
-      {
-        config.header.menu.map((item) => (
-          <a
-            href={withBase(item.link)}
-            aria-current={isActive(item.link) ? 'page' : undefined}
-            class="nav-link rounded-md px-3 py-1.5 text-sm text-ink-soft transition-colors duration-200 hover:text-accent focus-visible:text-accent"
-          >
-            {item.title}
-          </a>
-        ))
-      }
+      {config.header.menu.map((item) => (
+        <a
+          href={withBase(item.link)}
+          aria-current={isActive(item.link) ? 'page' : undefined}
+          class="nav-link rounded-md px-3 py-1.5 text-sm text-ink-soft transition-colors duration-200 hover:text-accent focus-visible:text-accent"
+        >
+          {item.title}
+        </a>
+      ))}
     </nav>
 
     <!-- Actions -->
@@ -58,20 +57,18 @@ function isActive(link: string): boolean {
           <span class="i-lucide-list-tree size-5" aria-hidden="true" />
         </button>
       )}
-      {
-        config.search.enabled && (
-          <a
-            href={withBase('/search')}
-            title={ui('Search', '搜索')}
-            aria-label={ui('Search', '搜索')}
-            aria-current={isActive('/search') ? 'page' : undefined}
-            class="icon-btn"
-            data-astro-prefetch
-          >
-            <span class="i-lucide-search size-5" aria-hidden="true" />
-          </a>
-        )
-      }
+      {config.search.enabled && (
+        <a
+          href={withBase('/search')}
+          title={ui('Search', '搜索')}
+          aria-label={ui('Search', '搜索')}
+          aria-current={isActive('/search') ? 'page' : undefined}
+          class="icon-btn"
+          data-astro-prefetch
+        >
+          <span class="i-lucide-search size-5" aria-hidden="true" />
+        </a>
+      )}
 
       <button
         id="palette-toggle"
@@ -104,17 +101,15 @@ function isActive(link: string): boolean {
   class="mobile-nav not-prose mx-auto flex max-w-full gap-1 overflow-x-auto px-5 pb-2 sm:px-8 md:hidden"
   aria-label={ui('Primary navigation', '主导航')}
 >
-  {
-    config.header.menu.map((item) => (
-      <a
-        href={withBase(item.link)}
-        aria-current={isActive(item.link) ? 'page' : undefined}
-        class="nav-link flex-none rounded-md px-3 py-1 text-sm text-ink-soft transition-colors duration-200 hover:text-accent focus-visible:text-accent"
-      >
-        {item.title}
-      </a>
-    ))
-  }
+  {config.header.menu.map((item) => (
+    <a
+      href={withBase(item.link)}
+      aria-current={isActive(item.link) ? 'page' : undefined}
+      class="nav-link flex-none rounded-md px-3 py-1 text-sm text-ink-soft transition-colors duration-200 hover:text-accent focus-visible:text-accent"
+    >
+      {item.title}
+    </a>
+  ))}
 </nav>
 
 <style>

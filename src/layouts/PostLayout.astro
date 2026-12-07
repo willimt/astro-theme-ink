@@ -8,9 +8,10 @@ import BaseLayout from './BaseLayout.astro'
 import Comment from '@/components/Comment.astro'
 import Mermaid from '@/components/Mermaid.astro'
 import Pageview from '@/components/Pageview.astro'
+import SideReading from '@/components/SideReading.astro'
 import TOC from '@/components/TOC.astro'
 import { config } from '@/site-config'
-import { formatDate, withBase } from '@/utils'
+import { formatDate, tagUrl, withBase } from '@/utils'
 import { getBlogCollection, postUrl, sortMDByDate } from '@/utils/server'
 import { getSeriesNavigation } from '@/utils/post-navigation'
 import { articleLanguage, readingTimeLabel, siteLanguage, ui } from '@/utils/locale'
@@ -39,11 +40,13 @@ const nextPost = series ? series.next : index >= 0 ? allPosts[index + 1] : undef
 
 const canonical = new URL(postUrl(post.id), Astro.site ?? 'https://example.com')
 const cover = data.heroImage
-const shareCover = cover && await getImage({
-  src: cover.src,
-  width: Math.min(1200, cover.src.width),
-  format: 'jpeg'
-})
+const shareCover =
+  cover &&
+  (await getImage({
+    src: cover.src,
+    width: Math.min(1200, cover.src.width),
+    format: 'jpeg'
+  }))
 // Astro's image service already includes the deployment base in its output URL.
 const shareImage = new URL(shareCover?.src ?? withBase(config.site.ogImage), canonical).href
 
@@ -67,6 +70,7 @@ const jsonLd = {
   description={data.description}
   ogImage={shareImage}
   ogImageAlt={cover ? (cover.alt ?? data.title) : undefined}
+  noindex={data.draft}
   date={published}
   modifiedDate={updated}
   stylesheets={hasMath ? [katexStylesheet] : []}
@@ -76,83 +80,123 @@ const jsonLd = {
 
   <!-- No entrance animation here: the full article appears immediately
        (an opacity-0 fade-in reads as a dark flash on heavy pages). -->
-  <div
-    class="mx-auto max-w-[45rem] xl:grid xl:max-w-none xl:grid-cols-[minmax(0,1fr)_12.5rem] xl:gap-10"
-  >
+  <div class="mx-auto max-w-[45rem] xl:grid xl:max-w-none xl:grid-cols-[minmax(0,1fr)_12.5rem] xl:gap-10">
     <article lang={language} class="min-w-0 xl:col-start-1 xl:row-start-1">
       <!-- Post header -->
       <header class="mb-6 xl:mb-9">
         <h1 class="font-serif text-3xl font-semibold leading-tight sm:text-4xl">
-          {data.draft && <span lang={siteLanguage} class="me-2 text-accent">[{ui('Draft', '草稿')}]</span>}
+          {data.draft && (
+            <span lang={siteLanguage} class="me-2 text-accent">
+              [{ui('Draft', '草稿')}]
+            </span>
+          )}
           {data.title}
         </h1>
 
         <!-- Editorial-style meta: plain muted text, no chips -->
-        <div lang={siteLanguage} class="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-ink-soft">
+        <div
+          lang={siteLanguage}
+          class="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-ink-soft"
+        >
           <time datetime={published.toISOString()}>{formatDate(published)}</time>
-          {
-            updated && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{ui('Updated', '更新于')} {formatDate(updated)}</span>
-              </>
-            )
-          }
+          {updated && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>
+                {ui('Updated', '更新于')} {formatDate(updated)}
+              </span>
+            </>
+          )}
           <span aria-hidden="true">·</span>
           <span>{readingTimeLabel(minutesRead)}</span>
-          {
-            config.pageview.server && (
-              <>
-                <span aria-hidden="true">·</span>
-                <Pageview />
-              </>
-            )
-          }
-          {
-            data.tags.length > 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                {data.tags.map((tag, i) => (
-                  <>
-                    <a href={withBase(`/tags/${tag}`)} class="link-ink" data-astro-prefetch>
-                      #{tag}
-                    </a>
-                    {i < data.tags.length - 1 && <span class="text-ink-soft/50">/</span>}
-                  </>
-                ))}
-              </>
-            )
-          }
+          {config.pageview.server && (
+            <>
+              <span aria-hidden="true">·</span>
+              <Pageview />
+            </>
+          )}
+          {data.tags.length > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              {data.tags.map((tag, i) => (
+                <>
+                  <a href={tagUrl(tag)} class="link-ink" data-astro-prefetch>
+                    #{tag}
+                  </a>
+                  {i < data.tags.length - 1 && <span class="text-ink-soft/50">/</span>}
+                </>
+              ))}
+            </>
+          )}
         </div>
+        {series && (
+          <details class="series-outline group mt-2 text-sm" lang={siteLanguage}>
+            <summary class="flex min-h-9 w-fit max-w-full cursor-pointer items-center gap-2 text-ink-soft hover:text-accent">
+              <span
+                class="i-lucide-chevron-right size-3.5 shrink-0 transition-transform group-open:rotate-90"
+                aria-hidden="true"
+              />
+              <span>
+                <span lang={language}>{series.name}</span>
+                {' · '}
+                {ui(
+                  `Part ${series.position} of ${series.total}`,
+                  `第 ${series.position}/${series.total} 篇`
+                )}
+              </span>
+            </summary>
+            <nav
+              aria-label={ui('Articles in this series', '本系列篇目')}
+              class="ms-1.5 border-s border-line ps-5"
+            >
+              <ol class="list-decimal ps-4 text-ink-soft marker:text-ink-soft">
+                {series.parts.map((part) => (
+                  <li class="py-1 ps-1" lang={articleLanguage(part.data.language)}>
+                    {part.id === post.id ? (
+                      <span aria-current="page" class="font-semibold text-ink">
+                        {part.data.title}
+                      </span>
+                    ) : (
+                      <a href={postUrl(part.id)} class="link-ink" data-astro-prefetch>
+                        {part.data.title}
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          </details>
+        )}
       </header>
 
       <TOC headings={tocHeadings} {language} {hasLongOutline} variant="mobile" />
 
       <!-- Cover image (optimized: responsive sizes, eager for LCP, no CLS) -->
-      {
-        data.heroImage && (
-          <Image
-            src={data.heroImage.src}
-            alt={data.heroImage.alt ?? data.title}
-            widths={[640, 960, 1280]}
-            sizes="(min-width: 784px) 720px, (min-width: 640px) calc(100vw - 64px), calc(100vw - 40px)"
-            fetchpriority="high"
-            loading="eager"
-            decoding="async"
-            class="mb-9 h-auto max-h-96 w-full rounded-2xl border border-line object-cover"
-          />
-        )
-      }
+      {data.heroImage && (
+        <Image
+          src={data.heroImage.src}
+          alt={data.heroImage.alt ?? data.title}
+          widths={[640, 960, 1280]}
+          sizes="(min-width: 784px) 720px, (min-width: 640px) calc(100vw - 64px), calc(100vw - 40px)"
+          fetchpriority="high"
+          loading="eager"
+          decoding="async"
+          class="mb-9 h-auto max-h-96 w-full rounded-2xl border border-line object-cover"
+        />
+      )}
 
       <!-- Article body -->
-      <div class="prose prose-fill">
+      <div class="prose prose-fill" data-reading-body>
         <slot />
       </div>
       <Mermaid />
+      <SideReading {post} posts={allPosts} />
 
       <!-- Post footer -->
       <footer lang={siteLanguage} class="not-prose mt-14 border-t border-line pt-6">
-        <p class="font-serif text-sm italic text-ink-soft">{ui('— End of article. Thanks for reading.', '— 全文完，感谢阅读。')}</p>
+        <p class="font-serif text-sm italic text-ink-soft">
+          {ui('— End of article. Thanks for reading.', '— 全文完，感谢阅读。')}
+        </p>
         <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-soft">
           <a
             href={withBase('/blog')}
@@ -169,53 +213,64 @@ const jsonLd = {
         </div>
 
         <!-- Prev / next -->
-        {
-          (previousPost || nextPost) && (
-            <nav class="mt-6 grid gap-x-8 gap-y-3 border-t border-line/60 pt-5 sm:grid-cols-2" aria-label={ui('Post navigation', '文章导航')}>
-              {series && (
-                <p class="text-sm text-ink-soft sm:col-span-2">
-                  {series.name} · {ui(`Part ${series.position} of ${series.total}`, `本系列第 ${series.position}/${series.total} 篇`)}
-                </p>
-              )}
-              {previousPost && (
-                <a
-                  href={postUrl(previousPost.id)}
-                  class="group flex min-w-0 flex-col items-start gap-1"
-                  data-astro-prefetch
+        {(previousPost || nextPost) && (
+          <nav
+            class="mt-6 grid gap-x-8 gap-y-3 border-t border-line/60 pt-5 sm:grid-cols-2"
+            aria-label={ui('Post navigation', '文章导航')}
+          >
+            {series && (
+              <p class="text-sm text-ink-soft sm:col-span-2">
+                {series.name} ·{' '}
+                {ui(
+                  `Part ${series.position} of ${series.total}`,
+                  `本系列第 ${series.position}/${series.total} 篇`
+                )}
+              </p>
+            )}
+            {previousPost && (
+              <a
+                href={postUrl(previousPost.id)}
+                class="group flex min-w-0 flex-col items-start gap-1"
+                data-astro-prefetch
+              >
+                <span class="flex items-center gap-1.5 text-xs text-ink-soft">
+                  <span
+                    class="i-lucide-arrow-left size-3.5 transition-transform duration-300 group-hover:-translate-x-1"
+                    aria-hidden="true"
+                  />
+                  {ui('Previous', '上一篇')}
+                </span>
+                <span
+                  lang={articleLanguage(previousPost.data.language)}
+                  class="line-clamp-2 font-serif font-semibold group-hover:text-accent group-focus-visible:text-accent"
                 >
-                  <span class="flex items-center gap-1.5 text-xs text-ink-soft">
-                    <span
-                      class="i-lucide-arrow-left size-3.5 transition-transform duration-300 group-hover:-translate-x-1"
-                      aria-hidden="true"
-                    />
-                    {ui('Previous', '上一篇')}
-                  </span>
-                  <span lang={articleLanguage(previousPost.data.language)} class="line-clamp-2 font-serif font-semibold group-hover:text-accent group-focus-visible:text-accent">
-                    {previousPost.data.title}
-                  </span>
-                </a>
-              )}
-              {nextPost && (
-                <a
-                  href={postUrl(nextPost.id)}
-                  class="group flex min-w-0 flex-col items-start gap-1 sm:col-start-2 sm:items-end sm:text-end"
-                  data-astro-prefetch
+                  {previousPost.data.title}
+                </span>
+              </a>
+            )}
+            {nextPost && (
+              <a
+                href={postUrl(nextPost.id)}
+                class="group flex min-w-0 flex-col items-start gap-1 sm:col-start-2 sm:items-end sm:text-end"
+                data-astro-prefetch
+              >
+                <span class="flex items-center gap-1.5 text-xs text-ink-soft">
+                  {ui('Next', '下一篇')}
+                  <span
+                    class="i-lucide-arrow-right size-3.5 transition-transform duration-300 group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </span>
+                <span
+                  lang={articleLanguage(nextPost.data.language)}
+                  class="line-clamp-2 font-serif font-semibold group-hover:text-accent group-focus-visible:text-accent"
                 >
-                  <span class="flex items-center gap-1.5 text-xs text-ink-soft">
-                    {ui('Next', '下一篇')}
-                    <span
-                      class="i-lucide-arrow-right size-3.5 transition-transform duration-300 group-hover:translate-x-1"
-                      aria-hidden="true"
-                    />
-                  </span>
-                  <span lang={articleLanguage(nextPost.data.language)} class="line-clamp-2 font-serif font-semibold group-hover:text-accent group-focus-visible:text-accent">
-                    {nextPost.data.title}
-                  </span>
-                </a>
-              )}
-            </nav>
-          )
-        }
+                  {nextPost.data.title}
+                </span>
+              </a>
+            )}
+          </nav>
+        )}
 
         {data.comment && <Comment />}
       </footer>
@@ -228,6 +283,12 @@ const jsonLd = {
 </BaseLayout>
 
 <style>
+  @media print {
+    .series-outline {
+      display: none;
+    }
+  }
+
   #reading-progress {
     position: fixed;
     inset-inline: 0;
@@ -243,12 +304,32 @@ const jsonLd = {
 
 <script>
   const bar = document.getElementById('reading-progress')
-  if (bar) {
-    const onScroll = () => {
-      const max = document.documentElement.scrollHeight - window.innerHeight
-      bar.style.transform = `scaleX(${max > 0 ? Math.min(window.scrollY / max, 1) : 0})`
+  const body = document.querySelector<HTMLElement>('[data-reading-body]')
+  if (bar && body) {
+    const header = document.getElementById('site-header')
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const { top, height } = body.getBoundingClientRect()
+      const headerBottom = header?.getBoundingClientRect().bottom ?? 0
+      const visibleHeight = window.innerHeight - headerBottom
+      // Long articles start at the sticky header. For a short article, track how much is visible.
+      const progress =
+        height > visibleHeight
+          ? (headerBottom - top) / (height - visibleHeight)
+          : (window.innerHeight - top) / Math.max(1, height)
+      bar.style.transform = `scaleX(${Math.max(0, Math.min(1, progress))})`
     }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    onScroll()
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    window.addEventListener('pageshow', schedule)
+    const sizes = new ResizeObserver(schedule)
+    sizes.observe(body)
+    sizes.observe(body.closest('article')!)
+    if (header) sizes.observe(header)
+    update()
   }
 </script>

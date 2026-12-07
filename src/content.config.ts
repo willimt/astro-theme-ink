@@ -10,7 +10,7 @@ function dedupeTags(tags: string[]) {
 }
 
 const blog = defineCollection({
-  loader: glob({ base: './src/content/blog', pattern: '**/*.{md,mdx}' }),
+  loader: glob({ base: './src/content/blog', pattern: '**/*.md' }),
   schema: ({ image }) =>
     z.object({
       /** Post title */

@@ -1,31 +1,35 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro'
+import { ui } from '@/utils/locale'
 import { getBlogCollection, getUniqueTagsWithCount } from '@/utils/server'
-import { withBase } from '@/utils'
+import { tagUrl } from '@/utils'
 
 const tags = getUniqueTagsWithCount(await getBlogCollection())
 ---
 
-<BaseLayout title="Tags" description={`${tags.length} tags`}>
-  <div class="animate not-prose">
+<BaseLayout
+  title={ui('Tags', '标签')}
+  description={ui(`${tags.length} tags`, `共 ${tags.length} 个标签`)}
+>
+  <div class="animate not-prose mx-auto max-w-[47.5rem]">
     <header class="mb-8">
-      <h1 class="font-serif text-3xl font-semibold">Tags</h1>
-      <p class="mt-2 text-sm text-ink-soft">{tags.length} tags</p>
+      <h1 class="font-serif text-3xl font-semibold">{ui('Tags', '标签')}</h1>
+      <p class="mt-2 text-sm text-ink-soft">
+        {ui(`${tags.length} tags`, `共 ${tags.length} 个标签`)}
+      </p>
     </header>
 
-    {
-      tags.length === 0 ? (
-        <p class="py-12 text-center text-ink-soft">No tags yet.</p>
-      ) : (
-        <div class="flex flex-wrap gap-x-5 gap-y-3">
-          {tags.map(([tag, count]) => (
-            <a href={withBase(`/tags/${tag}`)} class="tag-link !text-sm" data-astro-prefetch>
-              #{tag}
-              <span class="font-mono text-xs">{count}</span>
-            </a>
-          ))}
-        </div>
-      )
-    }
+    {tags.length === 0 ? (
+      <p class="py-12 text-center text-ink-soft">{ui('No tags yet.', '暂无标签。')}</p>
+    ) : (
+      <div class="flex flex-wrap gap-x-5 gap-y-3">
+        {tags.map(([tag, count]) => (
+          <a href={tagUrl(tag)} class="tag-link !text-sm" data-astro-prefetch>
+            #{tag}
+            <span class="font-mono text-xs">{count}</span>
+          </a>
+        ))}
+      </div>
+    )}
   </div>
 </BaseLayout>

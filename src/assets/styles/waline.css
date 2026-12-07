@@ -86,6 +86,9 @@
   clear: both;
   border: 0;
 }
+html:lang(zh) #waline .wl-reaction-votes:after {
+  content: '喜欢';
+}
 #waline .wl-reaction img {
   filter: invert(25%);
 }

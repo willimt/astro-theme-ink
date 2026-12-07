@@ -1,51 +1,72 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro'
 import { config } from '@/site-config'
+import { withBase } from '@/utils'
+import { ui } from '@/utils/locale'
 ---
 
-<BaseLayout title="Search" description="Full-text site search" noindex>
-  <div class="animate not-prose mx-auto max-w-2xl">
+<BaseLayout
+  title={ui('Search', '搜索')}
+  description={ui('Full-text site search', '全站文章内容检索')}
+  noindex
+>
+  <div class="animate not-prose mx-auto max-w-[47.5rem]">
     <header class="mb-6">
-      <h1 class="font-serif text-3xl font-semibold">Search</h1>
+      <h1 class="font-serif text-3xl font-semibold">{ui('Search', '搜索')}</h1>
       <p class="mt-2 text-sm text-ink-soft">
-        Search all posts from a local index (no external service)
+        {ui(
+          'Search all posts from a local index (no external service)',
+          '从本地索引检索所有已发布文章（无需外部服务）'
+        )}
       </p>
     </header>
 
-    {
-      config.search.enabled ? (
-        <>
-          <div class="relative">
-            <label for="search-input" class="sr-only">
-              Search posts
-            </label>
-            <span
-              class="i-lucide-search absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-soft"
-              aria-hidden="true"
-            />
-            <input
-              id="search-input"
-              type="search"
-              placeholder="Search posts, e.g. astro, theme…"
-              autocomplete="off"
-              aria-controls="search-results"
-              autofocus
-              class="w-full rounded-xl border border-line bg-card px-10 py-3 text-sm text-ink outline-none transition-colors duration-200 placeholder:text-ink-soft focus:border-accent focus:ring-2 focus:ring-accent/20"
-            />
-          </div>
-          <p
-            id="search-status"
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-            class="mt-3 text-sm text-ink-soft"
+    {config.search.enabled ? (
+      <>
+        <div class="relative">
+          <label for="search-input" class="sr-only">
+            {ui('Search posts', '搜索文章')}
+          </label>
+          <span
+            class="i-lucide-search absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-soft"
+            aria-hidden="true"
           />
-          <ul id="search-results" class="mt-6 flex flex-col" />
-        </>
-      ) : (
-        <p class="py-10 text-center text-ink-soft">Search is disabled in the configuration.</p>
-      )
-    }
+          <input
+            id="search-input"
+            type="search"
+            placeholder={ui('Search posts, e.g. astro, theme…', '搜索文章，例如 astro、主题…')}
+            autocomplete="off"
+            aria-controls="search-results"
+            autofocus
+            class="w-full rounded-xl border border-line bg-card px-10 py-3 text-sm text-ink outline-none transition-colors duration-200 placeholder:text-ink-soft focus:border-accent focus:ring-2 focus:ring-accent/20"
+          />
+        </div>
+        <p
+          id="search-status"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          class="mt-3 text-sm text-ink-soft"
+        />
+        <ul
+          id="search-results"
+          class="mt-6 flex flex-col"
+          data-section-label={ui('Matching section', '匹配小节')}
+        />
+        <noscript>
+          <p class="mt-4 text-sm text-ink-soft">
+            {ui('Search requires JavaScript.', '搜索需要启用 JavaScript。')}{' '}
+            <a href={withBase('/archives')} class="link-ink">
+              {ui('Browse the archives', '浏览归档')}
+            </a>
+          </p>
+        </noscript>
+      </>
+    ) : (
+      <p class="py-10 text-center text-ink-soft">
+        {ui('Search is disabled in the configuration.', '搜索功能已在配置中关闭。')}
+      </p>
+    )}
   </div>
 </BaseLayout>
 
@@ -60,6 +81,17 @@ import { config } from '@/site-config'
   let loadFailed = false
 
   if (input && status && list) {
+    const chinese = /^zh(?:-|$)/i.test(document.documentElement.lang)
+    const msg = {
+      typeToSearch: chinese ? '输入关键词开始搜索…' : 'Type to search…',
+      loadFailed: chinese
+        ? '搜索索引加载失败，请刷新页面重试。'
+        : 'Failed to load search index. Please reload to try again.',
+      loading: chinese ? '正在加载索引…' : 'Loading index…',
+      results: (n: number) => (chinese ? `找到 ${n} 篇相关文章` : `${n} results found`),
+      noMatch: chinese ? '没有找到匹配的文章' : 'No matching posts'
+    }
+
     const escapeHtml = (s: string) =>
       s.replace(
         /[&<>"']/g,
@@ -77,14 +109,12 @@ import { config } from '@/site-config'
       const query = q.trim().toLowerCase()
       if (!query) {
         list!.innerHTML = ''
-        status!.textContent = 'Type to search…'
+        status!.textContent = msg.typeToSearch
         return
       }
       if (!index) {
         list!.innerHTML = ''
-        status!.textContent = loadFailed
-          ? 'Failed to load search index. Please reload to try again.'
-          : 'Loading index…'
+        status!.textContent = loadFailed ? msg.loadFailed : msg.loading
         return
       }
       const hits = searchPosts(index, query)
@@ -98,7 +128,7 @@ import { config } from '@/site-config'
           .split(pattern)
           .map((part, i) => (i % 2 ? `<mark>${escapeHtml(part)}</mark>` : escapeHtml(part)))
           .join('')
-      status!.textContent = `${hits.length} results found`
+      status!.textContent = msg.results(hits.length)
       list!.innerHTML = hits.length
         ? hits
             .map((item) => {
@@ -106,14 +136,21 @@ import { config } from '@/site-config'
               const path = withBase(
                 '/blog/' + item.slug.split('/').map(encodeURIComponent).join('/')
               )
-              const href = matched ? path + '#' + encodeURIComponent(matched.section.id) : path
               const text = matched?.text ?? `${item.description} ${item.content}`
+              const sectionLink = matched
+                ? `<a class="link-ink mt-1 inline-flex min-h-8 items-center gap-1.5 text-sm" href="${escapeHtml(path + '#' + encodeURIComponent(matched.section.id))}">
+                     <span aria-hidden="true" class="i-lucide-corner-down-right size-3.5"></span>
+                     <span class="sr-only">${escapeHtml(list!.dataset.sectionLabel!)} · </span>${highlight(matched.section.title)}
+                   </a>`
+                : ''
               return `
             <li class="post-row">
-              <a href="${escapeHtml(href)}" class="group block">
-                <h2 class="font-serif text-xl font-semibold leading-snug transition-colors group-hover:text-accent">${highlight(item.title)}${matched ? ` <span class="text-sm font-normal text-ink-soft">› ${highlight(matched.section.title)}</span>` : ''}</h2>
+                <h2 class="font-serif text-xl font-semibold leading-snug">
+                  <a href="${escapeHtml(path)}" class="transition-colors hover:text-accent focus-visible:text-accent">${highlight(item.title)}</a>
+                </h2>
                 <time class="mt-2 block text-xs text-ink-soft tabular-nums">${new Date(item.date).toLocaleDateString(document.documentElement.lang)}</time>
                 <p class="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-body">${highlight(snippet(text, pattern))}</p>
+                ${sectionLink}
                 ${
                   item.tags.length
                     ? `<div class="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-soft">${item.tags
@@ -121,11 +158,10 @@ import { config } from '@/site-config'
                         .join('')}</div>`
                     : ''
                 }
-              </a>
             </li>`
             })
             .join('')
-        : '<li class="py-12 text-center text-ink-soft">No matching posts</li>'
+        : `<li class="py-12 text-center text-ink-soft">${msg.noMatch}</li>`
     }
 
     let timer: number | undefined
@@ -157,7 +193,7 @@ import { config } from '@/site-config'
       })
       .catch(() => {
         loadFailed = true
-        status!.textContent = 'Failed to load search index. Please reload to try again.'
+        status!.textContent = msg.loadFailed
       })
   }
 </script>

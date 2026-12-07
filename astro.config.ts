@@ -23,7 +23,9 @@ import {
   transformerRemoveNotationEscape
 } from './src/plugins/shiki-official/transformers.ts'
 // Lazy-load Markdown images
-import rehypeImageAttributes from './src/plugins/rehype-image-attributes.ts'
+import rehypeImageAttributes, {
+  readImageDimensions
+} from './src/plugins/rehype-image-attributes.ts'
 import rehypeContentFeatures from './src/plugins/rehype-content-features.ts'
 import rehypeBaseLinks from './src/plugins/rehype-base-links.ts'
 
@@ -58,7 +60,10 @@ export default defineConfig({
     processor: unified({
       remarkPlugins: [remarkMath],
       rehypePlugins: [
-        rehypeImageAttributes,
+        [
+          rehypeImageAttributes,
+          readImageDimensions(new URL('./src/data/image-dimensions.json', import.meta.url))
+        ],
         [rehypeBaseLinks, base],
         rehypeKatex,
         rehypeContentFeatures
@@ -66,8 +71,8 @@ export default defineConfig({
     }),
     shikiConfig: {
       themes: {
-        light: 'github-light',
-        dark: 'github-dark'
+        light: 'vitesse-light',
+        dark: 'vitesse-dark'
       },
       transformers: [
         // Notation: `[!code diff]` / `[!code highlight]` etc.

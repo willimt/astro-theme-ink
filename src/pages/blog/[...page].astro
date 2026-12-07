@@ -6,6 +6,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro'
 import Pagination from '@/components/Pagination.astro'
 import PostCard from '@/components/PostCard.astro'
 import { config } from '@/site-config'
+import { ui } from '@/utils/locale'
 import { getBlogCollection, sortMDByDate } from '@/utils/server'
 
 export const prerender = true
@@ -21,34 +22,38 @@ interface Props {
 
 const { page } = Astro.props
 const isFirst = page.currentPage === 1
-const title = isFirst ? 'Blog' : `Blog · page ${page.currentPage}`
+const heading = ui('Blog', '文章')
+const title = isFirst
+  ? heading
+  : `${heading} · ${ui(`page ${page.currentPage}`, `第 ${page.currentPage} 页`)}`
 const totalPages = Math.max(1, page.lastPage)
 ---
 
-<BaseLayout title={title} description={`${page.total} posts`}>
+<BaseLayout title={title} description={ui(`${page.total} posts`, `共 ${page.total} 篇文章`)}>
   <div class="animate not-prose mx-auto max-w-[47.5rem]">
     <header class="mb-8">
-      <h1 class="font-serif text-3xl font-semibold">Blog</h1>
+      <h1 class="font-serif text-3xl font-semibold">{heading}</h1>
       <p class="mt-2 text-sm text-ink-soft">
-        {page.total} posts · page {page.currentPage} of {totalPages}
+        {ui(
+          `${page.total} posts · page ${page.currentPage} of ${totalPages}`,
+          `共 ${page.total} 篇 · 第 ${page.currentPage}/${totalPages} 页`
+        )}
       </p>
     </header>
 
-    {
-      page.data.length === 0 ? (
-        <p class="py-12 text-center text-ink-soft">No posts yet.</p>
-      ) : (
-        <div class="flex flex-col">
-          {page.data.map((post) => (
-            <PostCard post={post} />
-          ))}
-        </div>
-      )
-    }
+    {page.data.length === 0 ? (
+      <p class="py-12 text-center text-ink-soft">{ui('No posts yet.', '暂无文章。')}</p>
+    ) : (
+      <div class="flex flex-col">
+        {page.data.map((post) => (
+          <PostCard post={post} />
+        ))}
+      </div>
+    )}
 
     <Pagination
-      prev={page.url.prev ? { title: 'Previous', url: page.url.prev } : undefined}
-      next={page.url.next ? { title: 'Next', url: page.url.next } : undefined}
+      prev={page.url.prev ? { title: ui('Previous', '上一页'), url: page.url.prev } : undefined}
+      next={page.url.next ? { title: ui('Next', '下一页'), url: page.url.next } : undefined}
     />
   </div>
 </BaseLayout>

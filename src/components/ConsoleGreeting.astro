@@ -11,8 +11,12 @@
     '  ██║██║ ╚████║██║  ██╗',
     '  ╚═╝╚═╝  ╚═══╝╚═╝  ╚═╝'
   ]
+  const chinese = /^zh(?:-|$)/i.test(document.documentElement.lang)
+  const summary = chinese
+    ? `${config.site.title} · 已运行 ${days} 天\n纸感博客主题 — Astro + UnoCSS · ${config.site.author} 的博客`
+    : `${config.site.title} · Running for ${days} days\nPaper-feel blog theme — Astro + UnoCSS · ${config.site.author}'s blog`
   console.log(
-    `%c${ink.join('\n')}%c\n${config.site.title} · 已运行 ${days} 天\n纸感博客主题 — Astro + UnoCSS · ${config.site.author} 的博客`,
+    `%c${ink.join('\n')}%c\n${summary}`,
     'color:#e25563;font-weight:bold;line-height:1.2',
     'color:#8a8a8a;font-size:12px'
   )

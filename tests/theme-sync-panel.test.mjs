@@ -169,3 +169,62 @@ test('expand a reviewed file and compare both sides of a later conflict without 
   assert.equal(fs.readFileSync(state, 'utf8'), saved)
   assert.equal(fs.readFileSync(path.join(target, name), 'utf8'), 'local customization\n')
 })
+
+test('visual comparison serves both snapshots from the reviewed options and expires on a new preview', async (t) => {
+  const { source, target, url, request } = await panelFixture(t)
+  const body = { source, target, init: false, allowDirty: true }
+  const action = (action, fields) => request({ ...body, action, ...fields })
+  assert.equal((await action('visual')).status, 409)
+  assert.equal((await action('apply', { init: true })).status, 200)
+  put(source, 'src/components/PostCard.astro', 'updated layout\n')
+  // A tiny static builder lets this HTTP test exercise the real snapshot and sync pipeline.
+  put(target, 'node_modules/astro/package.json', '{"name":"astro","bin":{"astro":"cli.mjs"}}')
+  put(
+    target,
+    'node_modules/astro/cli.mjs',
+    `
+    import fs from 'node:fs'
+    import path from 'node:path'
+    const dir = process.argv[process.argv.indexOf('--outDir') + 1]
+    const layout = fs.readFileSync('src/components/PostCard.astro', 'utf8')
+    const article = path.join(dir, 'blog', '笔记')
+    fs.mkdirSync(article, { recursive: true })
+    const older = path.join(dir, 'blog', 'older')
+    fs.mkdirSync(older, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'index.html'), '<title>Home</title>' + layout)
+    fs.writeFileSync(path.join(dir, 'site.css'), 'body{color:#333}')
+    fs.writeFileSync(path.join(article, 'index.html'), '<title>Notes</title>' + layout)
+    fs.writeFileSync(path.join(older, 'index.html'), '<title>Older article</title>' + layout)
+    fs.writeFileSync(path.join(dir, 'search-index.json'), JSON.stringify([
+      { slug: 'older', title: 'Older article', date: '2025-01-01' },
+      { slug: '笔记', title: '笔记', date: '2026-01-01' }
+    ]))
+  `
+  )
+  assert.equal((await action('preview')).status, 200)
+  assert.equal((await action('visual', { allowDirty: false })).status, 409)
+  const response = await action('visual')
+  const result = await response.json()
+  assert.equal(response.status, 200, result.message)
+  assert.deepEqual(
+    result.pages.map((p) => p.label),
+    ['首页', '笔记', 'Older article']
+  )
+  for (const page of result.pages) {
+    const before = await fetch(url + page.before)
+    assert.equal(before.status, 200)
+    const policy = before.headers.get('content-security-policy')
+    assert.match(policy, /default-src 'none'/)
+    assert.match(policy, /img-src [^;]*https:(?:\s|;)/)
+    assert.match(await before.text(), /original/)
+    assert.match(await (await fetch(url + page.after)).text(), /updated layout/)
+  }
+  const stylesheet = await fetch(url + result.pages[0].after + 'site.css')
+  assert.match(stylesheet.headers.get('content-type'), /text\/css/)
+  assert.equal(
+    fs.readFileSync(path.join(target, 'src/components/PostCard.astro'), 'utf8'),
+    'original\n'
+  )
+  assert.equal((await action('preview')).status, 200)
+  assert.equal((await fetch(url + result.pages[0].after)).status, 404)
+})

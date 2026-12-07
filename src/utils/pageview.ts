@@ -47,6 +47,17 @@ export async function updatePageview(element: HTMLElement | null): Promise<void>
   if (!element.isConnected) return
   element.dataset.pageviewState = count === null ? 'error' : 'loaded'
   number.textContent = count === null ? '—' : count.toLocaleString()
-  number.setAttribute('aria-label', count === null ? `${label}: unavailable` : `${label}: ${count}`)
-  if (count === null) number.title = 'View count temporarily unavailable'
+  const chinese =
+    typeof document !== 'undefined' && /^zh(?:-|$)/i.test(document.documentElement.lang)
+  number.setAttribute(
+    'aria-label',
+    count === null
+      ? chinese
+        ? `${label}：暂不可用`
+        : `${label}: unavailable`
+      : `${label}: ${count}`
+  )
+  if (count === null) {
+    number.title = chinese ? '访问计数暂不可用' : 'View count temporarily unavailable'
+  }
 }

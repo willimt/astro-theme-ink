@@ -6,6 +6,8 @@ import BaseLayout from '@/layouts/BaseLayout.astro'
 import Pagination from '@/components/Pagination.astro'
 import PostCard from '@/components/PostCard.astro'
 import { config } from '@/site-config'
+import { tagSlug } from '@/utils'
+import { ui } from '@/utils/locale'
 import { getBlogCollection, sortMDByDate } from '@/utils/server'
 
 export const prerender = true
@@ -13,11 +15,18 @@ export const prerender = true
 export const getStaticPaths = (async ({ paginate }) => {
   const posts = await getBlogCollection()
   const tags = new Set(posts.flatMap((p) => p.data.tags))
+  const seenSlugs = new Map<string, string>()
   return [...tags].flatMap((tag) => {
+    const slug = tagSlug(tag)
+    const previous = seenSlugs.get(slug)
+    if (previous !== undefined) {
+      throw new Error(`Tag "${tag}" collides with "${previous}" on route slug "${slug}".`)
+    }
+    seenSlugs.set(slug, tag)
     const tagged = sortMDByDate(posts.filter((p) => p.data.tags.includes(tag)))
     return paginate(tagged, {
       pageSize: config.blog.pageSize,
-      params: { tag },
+      params: { tag: slug },
       props: { tag }
     })
   })
@@ -31,32 +40,35 @@ interface Props {
 const { page, tag } = Astro.props
 ---
 
-<BaseLayout title={`#${tag}`} description={`Posts tagged ${tag}`}>
+<BaseLayout title={`#${tag}`} description={ui(`Posts tagged ${tag}`, `标签 #${tag} 下的文章`)}>
   <div class="animate not-prose mx-auto max-w-[47.5rem]">
     <header class="mb-8">
       <h1 class="font-serif text-3xl font-semibold">
         <span class="text-accent">#{tag}</span>
       </h1>
       <p class="mt-2 text-sm text-ink-soft">
-        {page.total} posts · page {page.currentPage} of {Math.max(1, page.lastPage)}
+        {ui(
+          `${page.total} posts · page ${page.currentPage} of ${Math.max(1, page.lastPage)}`,
+          `共 ${page.total} 篇 · 第 ${page.currentPage}/${Math.max(1, page.lastPage)} 页`
+        )}
       </p>
     </header>
 
-    {
-      page.data.length === 0 ? (
-        <p class="py-12 text-center text-ink-soft">No posts with this tag.</p>
-      ) : (
-        <div class="flex flex-col">
-          {page.data.map((post) => (
-            <PostCard post={post} />
-          ))}
-        </div>
-      )
-    }
+    {page.data.length === 0 ? (
+      <p class="py-12 text-center text-ink-soft">
+        {ui('No posts with this tag.', '该标签下暂无文章。')}
+      </p>
+    ) : (
+      <div class="flex flex-col">
+        {page.data.map((post) => (
+          <PostCard post={post} />
+        ))}
+      </div>
+    )}
 
     <Pagination
-      prev={page.url.prev ? { title: 'Previous', url: page.url.prev } : undefined}
-      next={page.url.next ? { title: 'Next', url: page.url.next } : undefined}
+      prev={page.url.prev ? { title: ui('Previous', '上一页'), url: page.url.prev } : undefined}
+      next={page.url.next ? { title: ui('Next', '下一页'), url: page.url.next } : undefined}
     />
   </div>
 </BaseLayout>

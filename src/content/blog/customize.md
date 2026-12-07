@@ -17,7 +17,7 @@ heroImage:
 
 `site.title` 出现在页头和浏览器标签页，`site.author` 是首页头像旁的名字。把头像放到 `public/`，配置里写它对外的路径。例如，`public/avatar.webp` 对应 `site.avatar: '/avatar.webp'`。站点图标用 `site.favicon`，分享卡片用 `site.ogImage`。如果沿用模板里的文件名，可以直接替换图片。
 
-`site.lang` 用于页面的 `lang` 属性和 RSS 的语言标记。中文博客可以填 `zh-CN`。要把导航里的 “Archives” 改成“归档”，在 `header.menu` 改它的 `title`。目录、阅读时长等界面文字由相应组件提供，改语言标记不会自动翻译这些文字。
+`site.lang` 用于页面的 `lang` 属性和 RSS 的语言标记。中文博客可以填 `zh-CN`，组件内的目录、阅读时长、分页、搜索等界面文字也会随 `site.lang` 自动切换为中文或英文；导航栏里的 `header.menu` 显示名称可在 `src/site-config.ts` 自行改成如“归档”等中文标题。
 
 ## 让首页简介比 About 页短
 

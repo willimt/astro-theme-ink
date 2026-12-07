@@ -1,5 +1,6 @@
 ---
 import { config } from '@/site-config'
+import { ui } from '@/utils/locale'
 
 const server = config.pageview.server
 const enabled = config.pageview.siteWide
@@ -7,20 +8,18 @@ const enabled = config.pageview.siteWide
 const SITE_PATH = '/site-pv'
 ---
 
-{
-  server && enabled && (
-    <span
-      class="site-pv inline-flex items-center gap-1 text-xs"
-      data-server={server}
-      data-path={SITE_PATH}
-    >
-      <span class="site-pv-num" data-pageview-value aria-label="total visits">
-        ···
-      </span>
-      <span class="site-pv-unit">total visits</span>
+{server && enabled && (
+  <span
+    class="site-pv inline-flex items-center gap-1 text-xs"
+    data-server={server}
+    data-path={SITE_PATH}
+  >
+    <span class="site-pv-num" data-pageview-value aria-label={ui('total visits', '总访问量')}>
+      ···
     </span>
-  )
-}
+    <span class="site-pv-unit">{ui('total visits', '次总访问')}</span>
+  </span>
+)}
 
 <script>
   import { updatePageview } from '@/utils/pageview'

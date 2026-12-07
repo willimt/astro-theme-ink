@@ -28,13 +28,15 @@ The site is fully static. Build it once, then serve the generated files from any
 
 - Blog pages with pagination, tags, yearly archives, RSS and sitemap
 - Local search supports multiple keywords, shareable queries and direct links to matching sections
+- Preview linked articles and sections in a desktop side panel or a mobile bottom sheet
 - Light, dark and system themes, applied before first paint; warm ink and cool fresh palettes can be switched independently
 - A configuration-driven home page with recent posts, education, skills, tag cloud and friend-link sections
 - Sticky desktop table of contents, mobile table of contents, reading progress, reading-time estimates, and previous/next links
 - Responsive local cover images, lazy-loaded article images, and click-to-zoom image viewing
 - Markdown extras: KaTeX math, Mermaid diagrams, Shiki highlighting, line highlights/diffs, code titles, copy buttons and automatic folding after 15 lines
 - Optional Waline comments, per-post page views and a footer-wide visit counter
-- Canonical URLs, Open Graph and Twitter metadata, JSON-LD BlogPosting data, RSS full text and sitemap generation
+- Canonical URLs, Open Graph and Twitter metadata, JSON-LD BlogPosting data, RSS full text, `robots.txt` and sitemap generation (excluding `noindex` pages)
+- Automatic English/Chinese UI switching driven by `site.lang`, plus Noto Serif SC support for CJK headings and quotes
 
 ## Requirements
 
@@ -57,7 +59,7 @@ For the day-to-day blogging and release workflow, see the [detailed blog guide](
 | `pnpm dev`             | Start the local development server                                    |
 | `pnpm check`           | Run Astro and TypeScript diagnostics                                  |
 | `pnpm build`           | Run diagnostics, then create the static site in `dist`                |
-| `pnpm check:links`     | Check built pages, heading links and local images in `dist`            |
+| `pnpm check:links`     | Check built pages, heading links and local images in `dist`           |
 | `pnpm test`            | Run the Node regression suite                                         |
 | `pnpm preview`         | Preview the built site locally                                        |
 | `pnpm sync`            | Refresh Astro-generated types and content metadata                    |
@@ -89,7 +91,7 @@ For a local visual panel instead of the command line, run:
 pnpm theme:sync:ui
 ```
 
-It opens `http://127.0.0.1:4175`, where you can set both directories, preview changes and explicitly apply them. The server listens only on the local machine. Use `--port 4300` to change the port or `--no-open` to print the address without opening a browser.
+It opens `http://127.0.0.1:4175`. After previewing file changes, generate a visual comparison to see your home page or any article published in both versions at desktop and phone sizes before applying the update. The server listens only on the local machine. Use `--port 4300` to change the port or `--no-open` to print the address without opening a browser.
 
 ## Configure the site
 

@@ -22,7 +22,7 @@ Edit `src/site-config.ts` for the site identity, navigation, home-page copy, foo
 
 ## Write a post
 
-Create a `.md` or `.mdx` file in `src/content/blog/`. The filename becomes the last URL segment. A folder post at `src/content/blog/notes/index.md` publishes at `/blog/notes`.
+Create a `.md` file in `src/content/blog/`. The filename becomes the last URL segment. A folder post at `src/content/blog/notes/index.md` publishes at `/blog/notes`.
 
 ```markdown
 ---
@@ -42,6 +42,8 @@ Write in Markdown.
 Set `language` to a BCP 47 tag such as `zh-CN` or `en-GB`. Older values `中文` and `English` also work. Posts without a language inherit `site.lang`, which also controls date formatting and article navigation labels. On smaller screens, articles with five or more level 2–4 headings get a header contents button after the inline outline scrolls out of view.
 
 Titles allow up to 80 characters and descriptions up to 200. Posts are ordered by `publishDate`. Use `draft: true` for local preview only; a static build still creates its URL, so never put sensitive material in a draft.
+
+Link to another published article using ordinary Markdown, for example `[Installation](/blog/start#installation)`. The link opens the article. An adjacent preview button opens an excerpt alongside the current page, or in a bottom sheet on phones. A section link previews that section. Close it with Escape or the close button to continue reading.
 
 After moving a post, add its former paths to the new post's frontmatter. Use site-relative paths without the deployment base. The build checks for conflicting paths and emits a static redirect for each alias.
 
@@ -74,6 +76,15 @@ For a body image, write a standalone Markdown image. Its alt text becomes the vi
 ```
 
 Reusable body images belong under `public/` and are referenced with a root-relative path. The theme sync deliberately does not copy personal assets.
+
+For images hosted on your CDN, build the site once, then run the following from the blog root (replace the hostname with yours).
+
+```sh
+node scripts/cache-image-sizes.mjs cdn.example.com
+pnpm build
+```
+
+Commit the resulting `src/data/image-dimensions.json` in your blog. Builds use these dimensions to reserve space before each image loads. Run the command again after adding images. If you replace an image at the same URL, delete its entry first to measure it again. You can also enter a known size as `"https://cdn.example.com/guide.png": [1177, 894]`. Wide or tall screenshots have an **Original size** control in the image dialog. Scroll or swipe the enlarged image to read details, or select **Fit to screen** to see it in full.
 
 ## Markdown additions
 

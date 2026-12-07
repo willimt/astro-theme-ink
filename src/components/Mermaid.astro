@@ -5,11 +5,11 @@
   const blocks = document.querySelectorAll<HTMLElement>('.prose [data-language="mermaid"]')
   if (blocks.length > 0) {
     const { default: mermaid } = await import('mermaid')
-    mermaid.initialize({
+    const mermaidConfig = (dark: boolean) => ({
       startOnLoad: false,
-      securityLevel: 'strict',
+      securityLevel: 'strict' as const,
       suppressErrorRendering: true,
-      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+      theme: (dark ? 'dark' : 'default') as 'dark' | 'default',
       fontFamily: 'var(--font-sans)',
       flowchart: {
         padding: 10,
@@ -19,24 +19,57 @@
         useMaxWidth: false
       }
     })
+
+    let currentDark = document.documentElement.classList.contains('dark')
+    mermaid.initialize(mermaidConfig(currentDark))
+
+    let seq = 0
+    const diagrams: Array<{ container: HTMLDivElement; source: string; isFlowchart: boolean }> = []
+
     for (const [index, block] of blocks.entries()) {
       // Shiki wraps <pre><code> alongside the title, language label and controls.
       const source = block.querySelector('pre > code')?.textContent?.trim()
       if (!source) continue
       try {
-        const { svg, diagramType } = await mermaid.render(`mermaid-${index}`, source)
-        if (diagramType.startsWith('flowchart')) {
-          const frame = document.createElement('div')
-          frame.className = 'mermaid-flowchart not-prose'
-          frame.innerHTML = svg
-          block.replaceWith(frame)
-        } else {
-          block.outerHTML = svg
-        }
+        const { svg, diagramType } = await mermaid.render(`mermaid-${index}-${seq++}`, source)
+        const isFlowchart = diagramType.startsWith('flowchart')
+        const container = document.createElement('div')
+        container.className = isFlowchart
+          ? 'mermaid-diagram mermaid-flowchart not-prose'
+          : 'mermaid-diagram not-prose'
+        container.innerHTML = svg
+        block.replaceWith(container)
+        diagrams.push({ container, source, isFlowchart })
       } catch (err) {
         // Leave the original highlighted source in place so the diagram stays readable.
         console.error('[mermaid] render failed:', err)
       }
+    }
+
+    const themed = diagrams.filter((d) => !d.isFlowchart)
+    if (themed.length > 0) {
+      let renderVersion = 0
+      const observer = new MutationObserver(async () => {
+        const dark = document.documentElement.classList.contains('dark')
+        if (dark === currentDark) return
+        currentDark = dark
+        const version = ++renderVersion
+        mermaid.initialize(mermaidConfig(dark))
+        for (const [index, item] of themed.entries()) {
+          if (version !== renderVersion) return
+          try {
+            const { svg } = await mermaid.render(`mermaid-re-${index}-${seq++}`, item.source)
+            if (version !== renderVersion) return
+            item.container.innerHTML = svg
+          } catch (err) {
+            console.error('[mermaid] re-render failed:', err)
+          }
+        }
+      })
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class']
+      })
     }
   }
 </script>

@@ -71,9 +71,23 @@ export function getSeriesNavigation<T extends NavigablePost>(post: T, published:
   if (index === -1 || parts.length < 2) return
   return {
     name: series.name,
+    parts,
     position: index + 1,
     total: parts.length,
     previous: parts[index - 1],
     next: parts[index + 1]
   }
+}
+
+/** Normalize a tag name into a single-segment URL slug. */
+export function tagSlug(tag: string): string {
+  return tag.replace(/\//g, '-')
+}
+
+/** Public URL for a tag archive page, safely encoded for special characters (e.g. `c#`, `ui/ux`). */
+export function tagUrl(tag: string, base = import.meta.env?.BASE_URL ?? ''): string {
+  const path = `/tags/${encodeURIComponent(tagSlug(tag))}`
+  if (!base || base === '/') return path
+  const normalized = base.endsWith('/') ? base : `${base}/`
+  return `${normalized}${path.replace(/^\//, '')}`
 }

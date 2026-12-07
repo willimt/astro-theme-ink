@@ -56,6 +56,7 @@ export function matchingSection(item: SearchItem, terms: string[]) {
   const sections = item.sections ?? []
   const metadata = [item.title, item.description, ...item.tags].map((s) => s.toLowerCase())
   const bodyTerms = terms.filter((term) => !metadata.some((s) => s.includes(term)))
+  if (!bodyTerms.length) return
   let best: { section: SearchSection; text: string } | undefined
   let bestScore = 0
   for (const [index, section] of sections.entries()) {

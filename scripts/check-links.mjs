@@ -16,8 +16,11 @@ function readPage(html, report) {
     if (node.tagName === 'base' && attrs.href !== undefined) page.base ??= attrs.href
     if (node.tagName === 'link' && attrs.rel === 'canonical') page.canonical ??= attrs.href
     if (node.tagName === 'img' && attrs.src) page.refs.push(attrs.src)
-    if (node.tagName === 'meta' && attrs.content &&
-        (attrs.property === 'og:image' || attrs.name === 'twitter:image')) {
+    if (
+      node.tagName === 'meta' &&
+      attrs.content &&
+      (attrs.property === 'og:image' || attrs.name === 'twitter:image')
+    ) {
       page.refs.push(attrs.content)
     }
     if ((node.tagName === 'img' || node.tagName === 'source') && attrs.srcset) {

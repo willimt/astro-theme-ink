@@ -1,4 +1,6 @@
 ---
+import { ui } from '@/utils/locale'
+
 interface PageLink {
   title: string
   url: string
@@ -12,37 +14,36 @@ interface Props {
 const { prev, next } = Astro.props
 ---
 
-<nav class="mt-10 flex items-stretch justify-between gap-3" aria-label="Pagination">
-  {
-    prev ? (
-      <a
-        href={prev.url}
-        class="paper-card group flex max-w-[48%] flex-1 items-center gap-2 px-4 py-3"
-        data-astro-prefetch
-      >
-        <span
-          class="i-lucide-arrow-left size-4 text-accent transition-transform duration-300 group-hover:-translate-x-1"
-          aria-hidden="true"
-        />
-        <span class="truncate text-sm font-medium">{prev.title}</span>
-      </a>
-    ) : (
-      <span class="flex-1" aria-hidden="true" />
-    )
-  }
-  {
-    next && (
-      <a
-        href={next.url}
-        class="paper-card group flex max-w-[48%] flex-1 items-center justify-end gap-2 px-4 py-3"
-        data-astro-prefetch
-      >
-        <span class="truncate text-sm font-medium">{next.title}</span>
-        <span
-          class="i-lucide-arrow-right size-4 text-accent transition-transform duration-300 group-hover:translate-x-1"
-          aria-hidden="true"
-        />
-      </a>
-    )
-  }
+<nav
+  class="mt-10 grid grid-cols-2 gap-6 border-t border-line/60 pt-6"
+  aria-label={ui('Pagination', '分页导航')}
+>
+  {prev ? (
+    <a
+      href={prev.url}
+      class="group inline-flex min-w-0 items-center justify-self-start gap-2 py-1 text-sm font-medium text-ink-soft transition-colors hover:text-accent focus-visible:text-accent"
+      data-astro-prefetch
+    >
+      <span
+        class="i-lucide-arrow-left size-4 shrink-0 text-accent transition-transform duration-300 group-hover:-translate-x-1"
+        aria-hidden="true"
+      />
+      <span class="truncate">{prev.title}</span>
+    </a>
+  ) : (
+    <span aria-hidden="true" />
+  )}
+  {next && (
+    <a
+      href={next.url}
+      class="group col-start-2 inline-flex min-w-0 items-center justify-self-end gap-2 py-1 text-sm font-medium text-ink-soft transition-colors hover:text-accent focus-visible:text-accent"
+      data-astro-prefetch
+    >
+      <span class="truncate">{next.title}</span>
+      <span
+        class="i-lucide-arrow-right size-4 shrink-0 text-accent transition-transform duration-300 group-hover:translate-x-1"
+        aria-hidden="true"
+      />
+    </a>
+  )}
 </nav>

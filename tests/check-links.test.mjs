@@ -32,7 +32,10 @@ for (const base of ['/', '/project/']) {
       `<a href="posts/missing">Post</a><a href="posts/笔记/#removed">Section</a>
       <img srcset="cover.webp 1x, missing.webp 2x"><a href="/outside">Outside</a>`
     )
-    fs.appendFileSync(index, '<meta property="og:image" content="cover.webp"><meta name="twitter:image" content="missing-card.jpg">')
+    fs.appendFileSync(
+      index,
+      '<meta property="og:image" content="cover.webp"><meta name="twitter:image" content="missing-card.jpg">'
+    )
     const { errors } = checkLinks(directory)
     assert.equal(errors.length, 5)
     assert.ok(errors.some((e) => e.includes('missing-card.jpg (missing page or file)')))

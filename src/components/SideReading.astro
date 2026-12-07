@@ -1,0 +1,261 @@
+---
+import type { Post } from '@/utils/server'
+import { postUrl } from '@/utils/server'
+import { withBase } from '@/utils'
+import { articleLanguage, siteLanguage, ui } from '@/utils/locale'
+import { articlePreviews } from '@/utils/side-reading'
+
+interface Props {
+  post: Post
+  posts: Post[]
+}
+const { post, posts } = Astro.props
+const previews = articlePreviews(
+  post.rendered?.html ?? '',
+  Astro.url,
+  Astro.site,
+  posts.map((entry) => ({
+    path: postUrl(entry.id),
+    aliases: entry.data.aliases.map(withBase),
+    title: entry.data.title,
+    language: articleLanguage(entry.data.language),
+    description: entry.data.description,
+    html: entry.rendered?.html
+  }))
+)
+const label = ui('Preview article', '旁读文章')
+---
+
+{previews.length > 0 && (
+  <div id="side-reading" lang={siteLanguage}>
+    <template id="side-reading-trigger">
+      <button
+        type="button"
+        class="side-trigger"
+        title={label}
+        aria-haspopup="dialog"
+        aria-controls="side-reading-dialog"
+      >
+        <span aria-hidden="true" class="i-lucide-panels-right-bottom size-3.5"></span>
+      </button>
+    </template>
+    {previews.map(({ article, links, heading, excerpt }) => (
+      <template
+        data-side-links={JSON.stringify(links)}
+        data-path={article.path}
+        data-title={article.title}
+        data-language={article.language}
+      >
+        {heading && <h3 class="section-title" set:html={heading} />}
+        {(!heading || !excerpt) && <p class="description">{article.description}</p>}
+        {excerpt && <div class="excerpt" set:html={excerpt} />}
+      </template>
+    ))}
+    <dialog id="side-reading-dialog" aria-labelledby="side-reading-title">
+      <header class="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+        <h2
+          id="side-reading-title"
+          class="self-center font-serif text-xl font-semibold leading-snug"
+        />
+        <form method="dialog">
+          <button
+            type="submit"
+            autofocus
+            aria-label={ui('Close preview', '关闭旁读')}
+            class="grid size-9 place-items-center rounded-md text-ink-soft hover:bg-wash hover:text-ink"
+          >
+            <span aria-hidden="true" class="i-lucide-x size-4"></span>
+          </button>
+        </form>
+      </header>
+      <div
+        class="preview-body"
+        tabindex="0"
+        role="region"
+        aria-labelledby="side-reading-title"
+      ></div>
+      <footer class="border-t border-line px-5 py-3">
+        <a data-side-full class="link-ink inline-flex min-h-9 items-center gap-2 text-sm">
+          {ui('Open full article', '打开原文')}
+          <span aria-hidden="true" class="i-lucide-arrow-right size-4"></span>
+        </a>
+      </footer>
+    </dialog>
+  </div>
+)}
+
+<style>
+  .side-trigger {
+    display: inline-grid;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-inline-start: 0.12em;
+    place-items: center;
+    vertical-align: -0.23em;
+    color: hsl(var(--ink-soft));
+    border-radius: 0.25rem;
+  }
+  .side-trigger:is(:hover, :focus-visible) {
+    background: hsl(var(--wash));
+    color: hsl(var(--accent));
+  }
+  #side-reading-dialog {
+    position: fixed;
+    inset: auto 0 0;
+    width: min(100%, 39rem);
+    max-width: 100%;
+    max-height: 78dvh;
+    margin: 0 auto;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    border: 1px solid hsl(var(--line));
+    border-radius: 1rem 1rem 0 0;
+    background: hsl(var(--paper));
+    color: hsl(var(--ink));
+  }
+  #side-reading-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  #side-reading-dialog::backdrop {
+    background: hsl(var(--ink) / 0.14);
+  }
+  :global(html:has(#side-reading-dialog[open])) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+  @media (min-width: 56rem) {
+    #side-reading-dialog {
+      inset: 0;
+      width: min(32rem, 42vw);
+      height: 100dvh;
+      max-height: 100dvh;
+      margin: 0;
+      margin-inline-start: auto;
+      border-radius: 0;
+      border-width: 0;
+      border-inline-start-width: 1px;
+    }
+  }
+  .preview-body {
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 1.25rem;
+    color: var(--ink-body);
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+  }
+  .description {
+    color: hsl(var(--ink-soft));
+  }
+  .description + .excerpt,
+  .section-title + .excerpt {
+    margin-block-start: 1rem;
+  }
+  .section-title,
+  .excerpt :global(h3) {
+    color: hsl(var(--ink));
+    font-weight: 600;
+  }
+  .excerpt :global(* + :is(p, ul, ol, pre, h3, blockquote, table, dl)) {
+    margin-block-start: 0.85rem;
+  }
+  .excerpt :global(ul),
+  .excerpt :global(ol) {
+    padding-inline-start: 1.4rem;
+  }
+  .excerpt :global(ul) {
+    list-style: disc;
+  }
+  .excerpt :global(ol) {
+    list-style: decimal;
+  }
+  .excerpt :global(pre),
+  .excerpt :global(table) {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .excerpt :global(pre) {
+    padding: 0.75rem;
+    border-radius: var(--radius);
+    background: hsl(var(--wash));
+  }
+  .excerpt :global(code) {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+  }
+  .excerpt :global(blockquote) {
+    border-inline-start: 2px solid hsl(var(--line));
+    padding-inline-start: 0.8rem;
+  }
+  .excerpt :global(:is(th, td)) {
+    padding: 0.25rem 0.5rem;
+    border: 1px solid hsl(var(--line));
+  }
+  @media print {
+    .side-trigger,
+    #side-reading-dialog[open] {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  const root = document.getElementById('side-reading')
+  if (root && typeof HTMLDialogElement !== 'undefined') {
+    const dialog = root.querySelector('dialog')!
+    const title = root.querySelector<HTMLElement>('#side-reading-title')!
+    const body = root.querySelector<HTMLElement>('.preview-body')!
+    const full = root.querySelector<HTMLAnchorElement>('[data-side-full]')!
+    const control = root
+      .querySelector<HTMLTemplateElement>('#side-reading-trigger')!
+      .content.querySelector('button')!
+    const byHref = new Map<string, HTMLTemplateElement>()
+    for (const template of root.querySelectorAll<HTMLTemplateElement>(
+      'template[data-side-links]'
+    )) {
+      for (const href of JSON.parse(template.dataset.sideLinks!)) byHref.set(href, template)
+    }
+
+    let trigger: HTMLButtonElement | undefined
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(
+      '[data-reading-body] a[href]'
+    )) {
+      const preview = byHref.get(link.getAttribute('href')!)
+      if (
+        !preview ||
+        link.hasAttribute('download') ||
+        link.closest('code, pre') ||
+        !link.textContent.trim()
+      )
+        continue
+      const button = control.cloneNode(true) as HTMLButtonElement
+      button.lang = root.lang
+      button.setAttribute('aria-label', `${button.title} · ${preview.dataset.title}`)
+      link.after(button)
+      button.addEventListener('click', () => {
+        trigger = button
+        title.textContent = preview.dataset.title!
+        body.lang = title.lang = preview.dataset.language!
+        body.replaceChildren(preview.content.cloneNode(true))
+        const destination = new URL(preview.dataset.path!, location.origin)
+        destination.search = link.search
+        destination.hash = link.hash
+        full.href = destination.href
+        dialog.showModal()
+        body.scrollTop = 0
+      })
+    }
+    dialog.addEventListener('close', () => trigger?.focus({ preventScroll: true }))
+    dialog.addEventListener('click', (event) => {
+      if (event.target !== dialog) return
+      const rect = dialog.getBoundingClientRect()
+      if (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      )
+        dialog.close()
+    })
+  }
+</script>

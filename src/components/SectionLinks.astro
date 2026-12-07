@@ -1,0 +1,102 @@
+---
+import { siteLanguage, ui } from '@/utils/locale'
+---
+
+<template
+  id="section-link-control"
+  data-copied={ui('Section link copied', '已复制本节链接')}
+  data-manual={ui('Copy this section link', '请手动复制本节链接')}
+>
+  <button
+    type="button"
+    lang={siteLanguage}
+    class="section-copy inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-soft hover:text-accent focus-visible:text-accent"
+    title={ui('Copy section link', '复制本节链接')}
+  >
+    <span aria-hidden="true" class="i-lucide-link-2 size-4"></span>
+  </button>
+</template>
+
+<style is:global>
+  .prose .shareable-heading {
+    position: relative;
+  }
+  .shareable-heading > .section-copy {
+    display: none;
+  }
+  @media (min-width: 1280px) {
+    .shareable-heading > .section-copy {
+      display: inline-flex;
+      position: absolute;
+      inset-inline-end: 100%;
+      top: 0;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .shareable-heading:not(:hover):not(:focus-within) > .section-copy {
+      opacity: 0;
+    }
+  }
+  .section-copy[data-copied] {
+    color: hsl(var(--accent));
+  }
+  @media print {
+    .shareable-heading > .section-copy,
+    .section-copy {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  const template = document.querySelector<HTMLTemplateElement>('#section-link-control')
+  if (template) {
+    const control = template.content.querySelector('button')!
+    const makeButton = (id: string, title: string) => {
+      const button = control.cloneNode(true) as HTMLButtonElement
+      button.dataset.sectionId = id
+      button.setAttribute('aria-label', `${button.title} · ${title}`)
+      return button
+    }
+    const outline = document.querySelector('.toc-mobile')!
+    for (const link of outline.querySelectorAll<HTMLAnchorElement>('.toc-link')) {
+      const id = link.getAttribute('href')!.slice(1)
+      const heading = document.getElementById(id)
+      if (!heading) continue
+      const title = link.textContent.trim()
+      heading.classList.add('shareable-heading')
+      heading.append(makeButton(id, title))
+      link.after(makeButton(id, title))
+    }
+
+    // Keep announcements inside the active modal's accessible tree, when it is open.
+    const status = document.createElement('span')
+    status.className = 'sr-only'
+    status.lang = control.lang
+    status.setAttribute('role', 'status')
+    document.body.append(status)
+    document.addEventListener('click', async (event) => {
+      if (!(event.target instanceof Element)) return
+      const button = event.target.closest<HTMLButtonElement>('button.section-copy')
+      if (!button) return
+      const url = new URL(location.pathname, location.origin)
+      url.hash = encodeURIComponent(button.dataset.sectionId!)
+      const region = button.closest('dialog[open]') ?? document.body
+      region.append(status)
+      status.textContent = ''
+      try {
+        await navigator.clipboard.writeText(url.href)
+        status.textContent = template.dataset.copied!
+        const icon = button.querySelector('span')!
+        icon.classList.replace('i-lucide-link-2', 'i-lucide-check')
+        button.dataset.copied = ''
+        window.setTimeout(() => {
+          icon.classList.replace('i-lucide-check', 'i-lucide-link-2')
+          delete button.dataset.copied
+        }, 1800)
+      } catch {
+        window.prompt(template.dataset.manual!, url.href)
+      }
+    })
+  }
+</script>

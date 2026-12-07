@@ -82,3 +82,11 @@ test('a match spread across unrelated sections links to the article', () => {
   assert.equal(matchingSection(item, ['astro', '部署']), undefined)
   assert.equal(matchingSection({ ...item, tags: ['Astro'] }, ['astro', '部署']).section.id, 'two')
 })
+
+test('metadata matches do not suggest an incidental section containing the same word', () => {
+  const body = extractSearchContent('<h2 id="headers">Include files</h2><p>QEMU headers</p>')
+  const item = post('qemu', { ...body, title: 'QEMU device model', tags: ['Hardware'] })
+  assert.equal(matchingSection(item, queryTerms('QEMU')), undefined)
+  assert.equal(matchingSection(item, queryTerms('QEMU hardware')), undefined)
+  assert.equal(matchingSection(item, queryTerms('QEMU headers')).section.id, 'headers')
+})

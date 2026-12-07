@@ -6,7 +6,15 @@ interface Props {
 const { class: className } = Astro.props
 ---
 
-<span class={['spoiler', className].filter(Boolean).join(' ')}><slot /></span>
+<span
+  tabindex="0"
+  role="button"
+  aria-pressed="false"
+  data-spoiler
+  class={['spoiler', className].filter(Boolean).join(' ')}
+>
+  <slot />
+</span>
 
 <style>
   .spoiler {
@@ -21,13 +29,44 @@ const { class: className } = Astro.props
       background-color 0.25s ease;
   }
   .spoiler:hover,
-  .spoiler:focus-visible {
+  .spoiler:focus-visible,
+  .spoiler[data-revealed] {
     color: inherit;
     background-color: transparent;
     user-select: text;
   }
-  .spoiler:not(:hover) :global(*) {
+  .spoiler:not(:hover):not(:focus-visible):not([data-revealed]) :global(*) {
     color: inherit !important;
     background-color: transparent !important;
   }
+  @media print {
+    .spoiler {
+      color: inherit;
+      background-color: transparent;
+    }
+  }
 </style>
+
+<script>
+  const toggleSpoiler = (el: HTMLElement) => {
+    const revealed = el.toggleAttribute('data-revealed')
+    el.setAttribute('aria-pressed', String(revealed))
+  }
+
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return
+    const spoiler = event.target.closest<HTMLElement>('[data-spoiler]')
+    if (!spoiler) return
+    if (window.getSelection()?.toString()) return
+    toggleSpoiler(spoiler)
+  })
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    if (!(event.target instanceof Element)) return
+    const spoiler = event.target.closest<HTMLElement>('[data-spoiler]')
+    if (!spoiler) return
+    event.preventDefault()
+    toggleSpoiler(spoiler)
+  })
+</script>

@@ -13,6 +13,23 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  text-autospace: normal;
+}
+
+/* Subtle paper grain overlay — zero network requests, light tactile feel */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+html.dark body::before {
+  opacity: 0.015;
 }
 
 /* Visible keyboard focus (accent ring) for accessibility */
@@ -99,6 +116,8 @@ html.theme-switching *::after {
 .astro-code {
   margin-block: 1.25rem;
   border-radius: calc(var(--radius) * 1.5);
+  border: 1px solid hsl(var(--line) / 0.75);
+  overflow: hidden;
   background-color: hsl(var(--wash) / var(--un-bg-opacity, 1)) !important;
   display: flex;
   flex-direction: column;
@@ -187,9 +206,10 @@ html.dark .astro-code pre span {
   & .language {
     transition: opacity 0.3s;
     position: absolute;
-    top: 0.75rem;
+    top: 0.65rem;
     right: 0;
-    font-size: 0.875rem;
+    font-size: 0.75rem;
+    opacity: 0.75;
     color: hsl(var(--ink-soft) / 1);
     background-color: hsl(var(--wash) / 1);
     padding-inline: 0.25rem 0.75rem;
@@ -312,6 +332,9 @@ html.dark .astro-code pre span {
     & .desc::before {
       content: 'Collapse';
     }
+    html:lang(zh) & .desc::before {
+      content: '收起';
+    }
   }
   &.collapsed {
     & pre {
@@ -324,6 +347,9 @@ html.dark .astro-code pre span {
       border-radius: 0.5rem;
       & .desc::before {
         content: 'Show all';
+      }
+      html:lang(zh) & .desc::before {
+        content: '展开全部';
       }
       & svg {
         transform: rotate(0deg);
@@ -374,6 +400,12 @@ hr {
   letter-spacing: 0.012em;
 }
 
+.prose :is(p, li, blockquote) {
+  text-wrap: pretty;
+  line-break: strict;
+  hanging-punctuation: first allow-end;
+}
+
 .prose.prose-fill {
   width: 100%;
   max-width: 45rem;
@@ -390,10 +422,12 @@ mark {
 
 /* ---- Print ---- */
 @media print {
+  body::before,
   #ambient,
   .site-header,
   .mobile-nav,
   footer,
+  #back-to-top,
   #reading-progress,
   .toc,
   .toc-mobile,
@@ -468,18 +502,25 @@ mark {
   height: auto;
 }
 
-.mermaid-flowchart {
+.mermaid-diagram {
   margin-block: 1.5rem;
-  padding-block: 0.75rem;
+  padding-block: 0.5rem;
   overflow-x: auto;
+}
+
+.mermaid-diagram > svg {
+  display: block;
+  margin-inline: auto;
+}
+
+.mermaid-flowchart {
+  padding-block: 0.75rem;
   --diagram-node: color-mix(in srgb, hsl(var(--card)) 92%, hsl(var(--accent)));
   --diagram-outline: color-mix(in srgb, hsl(var(--line)) 52%, hsl(var(--accent)));
   --diagram-link: hsl(var(--ink-soft) / 0.78);
 }
 
 .mermaid-flowchart > svg {
-  display: block;
-  margin-inline: auto;
   max-width: none;
 }
 
@@ -523,7 +564,9 @@ mark {
 }
 
 @media print {
+  .mermaid-diagram > svg,
   .mermaid-flowchart > svg {
     max-width: 100%;
+    height: auto;
   }
 }

@@ -1,5 +1,7 @@
 ---
 import '@unocss/reset/tailwind.css'
+import '@fontsource/noto-serif-sc/400.css'
+import '@fontsource/noto-serif-sc/600.css'
 import '@/assets/styles/tokens.css'
 import '@/assets/styles/global.css'
 
@@ -78,7 +80,9 @@ const ogUrl = new URL(withBase(ogImage), Astro.site ?? 'https://example.com')
       href={withBase('/rss.xml')}
     />
     <meta name="theme-color" content={themeColorHex(config.site.palette, false)} />
-    {stylesheets.map((href) => <link rel="stylesheet" href={href} />)}
+    {stylesheets.map((href) => (
+      <link rel="stylesheet" href={href} />
+    ))}
 
     {noindex && <meta name="robots" content="noindex, nofollow" />}
 
@@ -95,11 +99,9 @@ const ogUrl = new URL(withBase(ogImage), Astro.site ?? 'https://example.com')
     {ogImageAlt && <meta name="twitter:image:alt" content={ogImageAlt} />}
 
     {date && <meta property="article:published_time" content={date.toISOString()} />}
-    {
-      date && modifiedDate && (
-        <meta property="article:modified_time" content={modifiedDate.toISOString()} />
-      )
-    }
+    {date && modifiedDate && (
+      <meta property="article:modified_time" content={modifiedDate.toISOString()} />
+    )}
 
     <!-- Theme + palette controller: first paint, toggle clicks and OS changes -->
     <script is:inline set:html={themeScript} />
@@ -132,8 +134,16 @@ const ogUrl = new URL(withBase(ogImage), Astro.site ?? 'https://example.com')
     <script>
       import '@/scripts/code-copy'
 
-      for (const toggle of document.querySelectorAll<HTMLButtonElement>('.astro-code .collapse-toggle')) {
+      const chinese = /^zh(?:-|$)/i.test(document.documentElement.lang)
+      for (const toggle of document.querySelectorAll<HTMLButtonElement>(
+        '.astro-code .collapse-toggle'
+      )) {
         const block = toggle.parentElement!
+        if (chinese) {
+          toggle.setAttribute('aria-label', '展开或收起代码块')
+          const desc = toggle.querySelector('.desc')
+          if (desc) desc.textContent = '代码'
+        }
         const toggleCollapse = () => {
           const collapsed = block.classList.toggle('collapsed')
           toggle.setAttribute('aria-expanded', String(!collapsed))
