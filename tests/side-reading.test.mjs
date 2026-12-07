@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { articlePreviews } from '../src/utils/side-reading.ts'
+import { articleBacklinks, articlePreviews } from '../src/utils/side-reading.ts'
 
 const page = new URL('http://localhost:4321/ink/blog/welcome/')
 const site = new URL('https://ink.example.org')
@@ -49,4 +49,41 @@ test('previews retain safe formatting, limit output and never include active con
   assert.match(view.excerpt, /…<\/code><\/pre>/)
   assert.doesNotMatch(view.excerpt, /iframe|script|outside|remote|onclick|hidden|bad\(/)
   assert.ok(view.excerpt.length < 1600)
+})
+
+test('articleBacklinks discovers referring articles via path or alias and feeds extraHrefs previews', () => {
+  const referer = {
+    path: '/ink/blog/notes',
+    aliases: [],
+    title: 'Notes',
+    description: 'Notes referring to welcome',
+    language: 'en',
+    html: '<p>See <a href="/ink/blog/welcome#intro">welcome</a>.</p>'
+  }
+  const viaAlias = {
+    path: '/ink/blog/other',
+    aliases: [],
+    title: 'Other',
+    description: 'Via alias',
+    language: 'en',
+    html: '<p>Old link <a href="/ink/old-welcome">old</a>.</p><pre><a href="/ink/blog/welcome">ignored</a></pre>'
+  }
+  const target = { ...current, aliases: ['/ink/old-welcome'] }
+  const backlinks = articleBacklinks(page, site, [referer, viaAlias, target, article])
+  assert.deepEqual(
+    backlinks.map((b) => b.path),
+    ['/ink/blog/notes', '/ink/blog/other']
+  )
+
+  const previewsWithBacklinks = articlePreviews(
+    '<p>No inline links</p>',
+    page,
+    site,
+    [referer, viaAlias, target],
+    backlinks.map((b) => b.path)
+  )
+  assert.deepEqual(
+    previewsWithBacklinks.map((p) => p.article.path),
+    ['/ink/blog/notes', '/ink/blog/other']
+  )
 })

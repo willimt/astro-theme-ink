@@ -1,11 +1,14 @@
 ---
 import '@unocss/reset/tailwind.css'
+// Explicit entry import prevents Windows cwd casing mismatches from skipping UnoCSS injection.
+import 'uno.css'
 import '@fontsource/noto-serif-sc/400.css'
 import '@fontsource/noto-serif-sc/600.css'
 import '@/assets/styles/tokens.css'
 import '@/assets/styles/global.css'
 
 import BackToTop from '@/components/BackToTop.astro'
+import CommandPalette from '@/components/CommandPalette.astro'
 import ConsoleGreeting from '@/components/ConsoleGreeting.astro'
 import Footer from '@/components/Footer.astro'
 import Header from '@/components/Header.astro'
@@ -29,6 +32,7 @@ interface Props {
   /** Disable page indexation */
   noindex?: boolean
   hasLongOutline?: boolean
+  isPost?: boolean
 }
 
 const {
@@ -40,6 +44,7 @@ const {
   ogImage = config.site.ogImage,
   ogImageAlt,
   hasLongOutline = false,
+  isPost = false,
   noindex = false
 } = Astro.props
 
@@ -110,6 +115,7 @@ const ogUrl = new URL(withBase(ogImage), Astro.site ?? 'https://example.com')
   <body
     class="relative min-h-dvh bg-paper font-sans text-ink transition-colors duration-300"
     data-astro-page
+    data-is-post={isPost ? 'true' : undefined}
   >
     <div id="ambient" aria-hidden="true"></div>
     <a
@@ -120,7 +126,7 @@ const ogUrl = new URL(withBase(ogImage), Astro.site ?? 'https://example.com')
     </a>
 
     <div class="flex min-h-dvh flex-col">
-      <Header {hasLongOutline} />
+      <Header {hasLongOutline} {isPost} />
       <div class="mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 sm:px-8">
         <main id="main" class="flex-1 py-10">
           <slot />
@@ -130,6 +136,7 @@ const ogUrl = new URL(withBase(ogImage), Astro.site ?? 'https://example.com')
     </div>
     <BackToTop />
     <Lightbox />
+    <CommandPalette />
     <ConsoleGreeting />
     <script>
       import '@/scripts/code-copy'

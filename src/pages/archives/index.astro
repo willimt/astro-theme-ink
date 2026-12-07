@@ -2,10 +2,31 @@
 import BaseLayout from '@/layouts/BaseLayout.astro'
 import { articleLanguage, siteLanguage, ui } from '@/utils/locale'
 import { formatDate } from '@/utils'
+import { buildArchiveStats } from '@/utils/archive-stats'
 import { getBlogCollection, groupByYear, postUrl } from '@/utils/server'
 
-const groups = groupByYear(await getBlogCollection())
-const totalPosts = [...groups.values()].reduce((n, g) => n + g.length, 0)
+const allPosts = await getBlogCollection()
+const groups = groupByYear(allPosts)
+const stats = buildArchiveStats(
+  allPosts.map((post) => ({ publishDate: post.data.publishDate, body: post.body }))
+)
+const formattedWords =
+  stats.totalWords >= 10000
+    ? ui(
+        `~${(stats.totalWords / 1000).toFixed(1)}k words`,
+        `约 ${(stats.totalWords / 10000).toFixed(1)} 万字`
+      )
+    : ui(
+        `~${stats.totalWords.toLocaleString()} words`,
+        `约 ${stats.totalWords.toLocaleString()} 字`
+      )
+const span =
+  stats.firstYear && stats.lastYear
+    ? stats.firstYear === stats.lastYear
+      ? `${stats.firstYear}`
+      : `${stats.firstYear}–${stats.lastYear}`
+    : ''
+const cellOpacities = [0, 0.25, 0.45, 0.7, 0.95]
 ---
 
 <BaseLayout
@@ -16,8 +37,46 @@ const totalPosts = [...groups.values()].reduce((n, g) => n + g.length, 0)
     <header class="mb-8">
       <h1 class="font-serif text-3xl font-semibold">{ui('Archives', '归档')}</h1>
       <p class="mt-2 text-sm text-ink-soft">
-        {ui(`${totalPosts} posts`, `共 ${totalPosts} 篇文章`)}
+        {[
+          ui(`${stats.totalPosts} posts`, `共 ${stats.totalPosts} 篇文章`),
+          stats.totalPosts > 0 ? formattedWords : '',
+          span
+        ]
+          .filter(Boolean)
+          .join(' · ')}
       </p>
+      {stats.totalPosts > 0 && (
+        <div class="mt-4 overflow-x-auto pb-1">
+          <svg
+            viewBox={`0 0 ${stats.heatmap.weeks.length * 13 - 3} ${7 * 13 - 3}`}
+            class="block h-auto w-full max-w-[42rem]"
+            role="img"
+            aria-label={ui(
+              `Writing activity over the last 52 weeks (${stats.heatmap.activeDays} active days)`,
+              `近 52 周写作记录（共 ${stats.heatmap.activeDays} 天有更新）`
+            )}
+          >
+            {stats.heatmap.weeks.map((week, wi) =>
+              week.map((cell, di) => (
+                <rect
+                  x={wi * 13}
+                  y={di * 13}
+                  width="10"
+                  height="10"
+                  rx="2"
+                  fill={
+                    cell.level === 0
+                      ? 'hsl(var(--wash))'
+                      : `hsl(var(--accent) / ${cellOpacities[cell.level]})`
+                  }
+                >
+                  <title>{`${cell.date}: ${cell.count}`}</title>
+                </rect>
+              ))
+            )}
+          </svg>
+        </div>
+      )}
     </header>
 
     {groups.size === 0 ? (

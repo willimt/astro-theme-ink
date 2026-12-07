@@ -117,9 +117,13 @@ export function articlePreviews(
   html: string,
   page: URL,
   site: URL | undefined,
-  articles: Article[]
+  articles: Article[],
+  extraHrefs: string[] = []
 ) {
   const links = bodyLinks(html)
+  for (const href of extraHrefs) {
+    if (href) links.add(href)
+  }
   if (!links.size) return []
   const routes = new Map<string, Article>()
   for (const article of articles) {
@@ -160,4 +164,37 @@ export function articlePreviews(
     previews.set(key, { article, links: [href], ...excerpt(elements, id) })
   }
   return [...previews.values()]
+}
+
+/** Find other articles whose rendered body links point to the current page. */
+export function articleBacklinks(page: URL, site: URL | undefined, articles: Article[]): Article[] {
+  const routes = new Map<string, Article>()
+  for (const article of articles) {
+    for (const path of [article.path, ...article.aliases]) {
+      routes.set(routeKey(new URL(path, page)), article)
+    }
+  }
+  const current = routes.get(routeKey(page))
+  if (!current) return []
+  const seen = new Set<Article>()
+  const backlinks: Article[] = []
+  for (const article of articles) {
+    if (article === current || seen.has(article)) continue
+    for (const href of bodyLinks(article.html ?? '')) {
+      const url = URL.parse(href, page)
+      if (
+        !url ||
+        !['https:', 'http:'].includes(url.protocol) ||
+        (url.origin !== page.origin && url.origin !== site?.origin)
+      ) {
+        continue
+      }
+      if (routes.get(routeKey(url)) === current) {
+        seen.add(article)
+        backlinks.push(article)
+        break
+      }
+    }
+  }
+  return backlinks
 }

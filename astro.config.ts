@@ -26,8 +26,10 @@ import {
 import rehypeImageAttributes, {
   readImageDimensions
 } from './src/plugins/rehype-image-attributes.ts'
+import rehypeCallouts from './src/plugins/rehype-callouts.ts'
 import rehypeContentFeatures from './src/plugins/rehype-content-features.ts'
 import rehypeBaseLinks from './src/plugins/rehype-base-links.ts'
+import { config } from './src/site-config.ts'
 
 // Sub-path base, used when deployed under a project Pages URL
 // (e.g. /astro-theme-ink/). Empty locally & for user/project root deploys.
@@ -65,6 +67,7 @@ export default defineConfig({
           readImageDimensions(new URL('./src/data/image-dimensions.json', import.meta.url))
         ],
         [rehypeBaseLinks, base],
+        [rehypeCallouts, { chinese: /^zh(?:-|$)/i.test(config.site.lang) }],
         rehypeKatex,
         rehypeContentFeatures
       ]

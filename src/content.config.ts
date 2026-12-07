@@ -39,6 +39,10 @@ const blog = defineCollection({
         .optional(),
       /** Hidden from lists but still accessible by URL */
       draft: z.boolean().default(false),
+      /** Pin to the top of home and blog lists */
+      pinned: z.boolean().default(false),
+      /** Override the automatic stale-article notice (false suppresses it) */
+      staleNotice: z.boolean().optional(),
       /** Per-post comment toggle */
       comment: z.boolean().default(true)
     })

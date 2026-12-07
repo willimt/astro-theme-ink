@@ -1,0 +1,410 @@
+---
+import { config } from '@/site-config'
+import { withBase } from '@/utils'
+import { siteLanguage, ui } from '@/utils/locale'
+
+const navActions = [
+  { title: ui('Home', '首页'), href: withBase('/') },
+  ...config.header.menu.map((item) => ({ title: item.title, href: withBase(item.link) })),
+  ...(config.search.enabled
+    ? [{ title: ui('Search page', '搜索页'), href: withBase('/search') }]
+    : []),
+  { title: 'RSS', href: withBase('/rss.xml') }
+]
+---
+
+<dialog
+  id="cmdk-dialog"
+  lang={siteLanguage}
+  aria-labelledby="cmdk-label"
+  data-search-enabled={String(config.search.enabled)}
+  data-nav={JSON.stringify(navActions)}
+>
+  <div class="cmdk-head">
+    <span class="i-lucide-search size-4 shrink-0 text-ink-soft" aria-hidden="true"></span>
+    <label id="cmdk-label" for="cmdk-input" class="sr-only">
+      {ui('Command palette and article search', '命令面板与文章搜索')}
+    </label>
+    <input
+      id="cmdk-input"
+      type="search"
+      autocomplete="off"
+      placeholder={ui('Search posts or type a command…', '搜索文章或输入指令…')}
+      aria-controls="cmdk-list"
+      aria-autocomplete="list"
+    />
+    <kbd class="cmdk-esc">Esc</kbd>
+  </div>
+  <p id="cmdk-status" class="sr-only" role="status" aria-live="polite"></p>
+  <ul id="cmdk-list" role="listbox" aria-label={ui('Results', '结果列表')}></ul>
+  <footer class="cmdk-foot">
+    <span>{ui('↑↓ Navigate · Enter Open · Esc Close', '↑↓ 选择 · Enter 打开 · Esc 关闭')}</span>
+    <span>
+      <kbd>⌘K</kbd> / <kbd>/</kbd>
+    </span>
+  </footer>
+</dialog>
+
+<style is:global>
+  #cmdk-dialog {
+    width: min(36rem, calc(100vw - 1.5rem));
+    max-height: min(32rem, 76dvh);
+    margin: min(14vh, 6rem) auto auto;
+    padding: 0;
+    border: 1px solid hsl(var(--line));
+    border-radius: calc(var(--radius) * 1.5);
+    background: hsl(var(--paper));
+    color: hsl(var(--ink));
+    box-shadow: 0 24px 60px -16px hsl(var(--ink) / 0.25);
+  }
+  #cmdk-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  #cmdk-dialog::backdrop {
+    background: hsl(var(--ink) / 0.28);
+    backdrop-filter: blur(4px);
+  }
+  html:has(#cmdk-dialog[open]) {
+    overflow: hidden;
+  }
+  .cmdk-head {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid hsl(var(--line));
+  }
+  #cmdk-input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: hsl(var(--ink));
+    font-size: 0.95rem;
+    outline: none;
+  }
+  #cmdk-input::placeholder {
+    color: hsl(var(--ink-soft));
+  }
+  .cmdk-esc,
+  .cmdk-foot kbd {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    padding: 0.12rem 0.38rem;
+    border: 1px solid hsl(var(--line));
+    border-radius: 0.3rem;
+    background: hsl(var(--wash));
+    color: hsl(var(--ink-soft));
+  }
+  #cmdk-list {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.4rem;
+    margin: 0;
+    list-style: none;
+  }
+  .cmdk-group {
+    padding: 0.45rem 0.65rem 0.2rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: hsl(var(--ink-soft));
+  }
+  .cmdk-item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.52rem 0.7rem;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-size: 0.9rem;
+    color: hsl(var(--ink));
+  }
+  .cmdk-item[aria-selected='true'],
+  .cmdk-item:hover {
+    background: hsl(var(--wash));
+    color: hsl(var(--accent));
+  }
+  .cmdk-item-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cmdk-item-meta {
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    color: hsl(var(--ink-soft));
+  }
+  .cmdk-empty {
+    padding: 1.5rem 1rem;
+    text-align: center;
+    font-size: 0.875rem;
+    color: hsl(var(--ink-soft));
+  }
+  .cmdk-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid hsl(var(--line) / 0.8);
+    font-size: 0.72rem;
+    color: hsl(var(--ink-soft));
+  }
+  @media print {
+    #cmdk-dialog {
+      display: none !important;
+    }
+  }
+</style>
+
+<script>
+  import { withBase } from '@/utils'
+  import { matchingSection, queryTerms, searchPosts, type SearchItem } from '@/utils/search'
+
+  const dialog = document.getElementById('cmdk-dialog') as HTMLDialogElement | null
+  const input = document.getElementById('cmdk-input') as HTMLInputElement | null
+  const list = document.getElementById('cmdk-list') as HTMLUListElement | null
+  const status = document.getElementById('cmdk-status') as HTMLElement | null
+
+  if (dialog && input && list && status) {
+    const chinese = /^zh(?:-|$)/i.test(document.documentElement.lang)
+    const searchEnabled = dialog.dataset.searchEnabled === 'true'
+    const navItems: Array<{ title: string; href: string }> = JSON.parse(dialog.dataset.nav ?? '[]')
+
+    interface Entry {
+      id: string
+      group: string
+      title: string
+      meta?: string
+      keywords: string
+      run: () => void
+    }
+
+    let index: SearchItem[] | null = null
+    let loading = false
+    let activeIndex = 0
+    let entries: Entry[] = []
+
+    const quickActions = (): Entry[] => {
+      const isPost = document.body.dataset.isPost === 'true'
+      const items: Entry[] = [
+        {
+          id: 'act-theme',
+          group: chinese ? '快捷操作' : 'Actions',
+          title: chinese
+            ? '切换明暗模式（跟随系统 / 浅色 / 深色）'
+            : 'Toggle theme (system / light / dark)',
+          meta: chinese ? '外观' : 'Theme',
+          keywords: 'theme dark light system 明暗 深色 浅色',
+          run: () => document.getElementById('theme-toggle')?.click()
+        },
+        {
+          id: 'act-palette',
+          group: chinese ? '快捷操作' : 'Actions',
+          title: chinese ? '切换配色（ink 暖纸 / fresh 清新）' : 'Switch palette (ink / fresh)',
+          meta: chinese ? '配色' : 'Palette',
+          keywords: 'palette ink fresh 配色 暖纸 清新',
+          run: () => document.getElementById('palette-toggle')?.click()
+        }
+      ]
+      if (isPost) {
+        items.push({
+          id: 'act-zen',
+          group: chinese ? '快捷操作' : 'Actions',
+          title: chinese ? '切换专注阅读模式 (Z)' : 'Toggle Zen reading mode (Z)',
+          meta: 'Z',
+          keywords: 'zen focus reading 专注 阅读',
+          run: () => document.documentElement.classList.toggle('zen-mode')
+        })
+      }
+      items.push({
+        id: 'act-copy',
+        group: chinese ? '快捷操作' : 'Actions',
+        title: chinese ? '复制当前页面链接' : 'Copy current page link',
+        meta: chinese ? '链接' : 'Copy',
+        keywords: 'copy url link 复制 链接',
+        run: async () => {
+          try {
+            await navigator.clipboard.writeText(location.href)
+            status.textContent = chinese ? '已复制当前页面链接' : 'Page link copied'
+          } catch {
+            window.prompt(chinese ? '请手动复制链接' : 'Copy link manually', location.href)
+          }
+        }
+      })
+      for (const nav of navItems) {
+        items.push({
+          id: `nav-${nav.href}`,
+          group: chinese ? '前往页面' : 'Navigate',
+          title: nav.title,
+          meta: nav.href,
+          keywords: `${nav.title} ${nav.href}`,
+          run: () => {
+            location.href = nav.href
+          }
+        })
+      }
+      return items
+    }
+
+    const loadIndex = async () => {
+      if (!searchEnabled || index || loading) return
+      loading = true
+      try {
+        const res = await fetch(withBase('/search-index.json'))
+        if (res.ok) index = (await res.json()) as SearchItem[]
+      } catch {
+        // Quick actions and navigation stay functional even offline.
+      } finally {
+        loading = false
+        if (dialog.open) render()
+      }
+    }
+
+    const setActive = (next: number) => {
+      if (!entries.length) {
+        activeIndex = -1
+        return
+      }
+      activeIndex = (next + entries.length) % entries.length
+      const options = list.querySelectorAll<HTMLLIElement>('[role="option"]')
+      options.forEach((opt, i) => {
+        const selected = i === activeIndex
+        opt.setAttribute('aria-selected', String(selected))
+        if (selected) opt.scrollIntoView({ block: 'nearest' })
+      })
+    }
+
+    const render = () => {
+      const q = input.value.trim()
+      const terms = queryTerms(q)
+      const actions = quickActions().filter((a) => {
+        if (!terms.length) return true
+        const hay = `${a.title} ${a.keywords}`.toLowerCase()
+        return terms.every((t) => hay.includes(t))
+      })
+
+      const postEntries: Entry[] = []
+      if (searchEnabled && index) {
+        const hits = q ? searchPosts(index, q).slice(0, 8) : index.slice(0, 5)
+        for (const item of hits) {
+          const matched = terms.length ? matchingSection(item, terms) : undefined
+          const path = withBase('/blog/' + item.slug.split('/').map(encodeURIComponent).join('/'))
+          const href = matched ? `${path}#${encodeURIComponent(matched.section.id)}` : path
+          postEntries.push({
+            id: `post-${item.slug}`,
+            group: q ? (chinese ? '匹配文章' : 'Posts') : chinese ? '近期文章' : 'Recent posts',
+            title: matched ? `${item.title} · ${matched.section.title}` : item.title,
+            meta: new Date(item.date).toLocaleDateString(document.documentElement.lang),
+            keywords: '',
+            run: () => {
+              location.href = href
+            }
+          })
+        }
+      }
+
+      entries = [...postEntries, ...actions]
+      list.replaceChildren()
+      if (!entries.length) {
+        const empty = document.createElement('li')
+        empty.className = 'cmdk-empty'
+        empty.textContent = chinese ? '没有匹配的文章或指令' : 'No matching posts or commands'
+        list.append(empty)
+        activeIndex = -1
+        return
+      }
+
+      let lastGroup = ''
+      entries.forEach((entry, idx) => {
+        if (entry.group !== lastGroup) {
+          lastGroup = entry.group
+          const heading = document.createElement('li')
+          heading.className = 'cmdk-group'
+          heading.setAttribute('role', 'presentation')
+          heading.textContent = lastGroup
+          list.append(heading)
+        }
+        const li = document.createElement('li')
+        li.className = 'cmdk-item'
+        li.setAttribute('role', 'option')
+        li.setAttribute('aria-selected', String(idx === 0))
+        const titleSpan = document.createElement('span')
+        titleSpan.className = 'cmdk-item-title'
+        titleSpan.textContent = entry.title
+        li.append(titleSpan)
+        if (entry.meta) {
+          const metaSpan = document.createElement('span')
+          metaSpan.className = 'cmdk-item-meta'
+          metaSpan.textContent = entry.meta
+          li.append(metaSpan)
+        }
+        li.addEventListener('click', () => {
+          dialog.close()
+          entry.run()
+        })
+        list.append(li)
+      })
+      activeIndex = 0
+    }
+
+    const openPalette = () => {
+      if (dialog.open) return
+      input.value = ''
+      render()
+      dialog.showModal()
+      input.focus()
+      void loadIndex()
+    }
+
+    input.addEventListener('input', render)
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault()
+        setActive(activeIndex + 1)
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault()
+        setActive(activeIndex - 1)
+      } else if (event.key === 'Enter' && activeIndex >= 0 && entries[activeIndex]) {
+        event.preventDefault()
+        const picked = entries[activeIndex]
+        dialog.close()
+        picked.run()
+      }
+    })
+
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close()
+    })
+
+    const isEditable = (target: EventTarget | null) =>
+      target instanceof HTMLElement &&
+      (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+
+    document.addEventListener('keydown', (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        if (dialog.open) dialog.close()
+        else openPalette()
+        return
+      }
+      if (
+        event.key === '/' &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !dialog.open &&
+        !document.querySelector('dialog[open]') &&
+        !isEditable(event.target)
+      ) {
+        event.preventDefault()
+        openPalette()
+      }
+    })
+  }
+</script>

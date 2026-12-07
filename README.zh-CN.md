@@ -26,16 +26,16 @@
 
 ## 已有的东西
 
-- 博客列表、分页、标签、按年归档、RSS 和 sitemap
-- 站内搜索支持多个关键词、分享查询地址，以及从结果直达命中的小节
-- 正文里的站内文章链接支持旁读，手机底部和桌面页边可预览目标文章或小节
+- 博客列表（支持置顶与系列徽标）、分页、标签、按年归档（含字数/年份统计与零 JS 52 周 SVG 写作热力图）、RSS 和 sitemap
+- 站内搜索支持多个关键词、分享查询地址与小节直达，并配备全局纸感命令面板（`⌘K` / `Ctrl+K` / `/`）提供文章检索与快捷操作
+- 正文里的站内文章链接支持旁读，手机底部和桌面页边可预览目标文章或小节；文末自动展示反向链接「提及本文的笔记」（同样支持旁读预览）与相关文章
 - 亮色、暗色、跟随系统三种主题，首帧前完成设置；暖调 ink 与清爽 fresh 配色可独立切换
 - 配置驱动的首页：最近文章、教育经历、技能、标签云和友链区都可以按需开关
-- 桌面端吸顶目录、移动端折叠目录、阅读进度、阅读时长、上一篇 / 下一篇
-- 响应式本地封面图、正文图片懒加载，以及点击放大查看
-- Markdown 扩展：KaTeX 公式、Mermaid 图表、Shiki 高亮、行高亮 / diff、代码标题、复制按钮与超过 15 行自动折叠
+- 桌面端吸顶目录、移动端折叠目录、专注阅读模式（`z` 快捷键或页眉按钮）、脚注悬浮预览卡、可选文章时效提示（`blog.staleDays` / `staleNotice`）、阅读进度、阅读时长、上一篇 / 下一篇
+- 响应式本地封面图、正文图片懒加载，以及图片和 Mermaid 图表的点击放大查看
+- Markdown 扩展：GitHub 风格 Callouts（`> [!NOTE|TIP|IMPORTANT|WARNING|CAUTION]`）、KaTeX 公式、Mermaid 图表、Shiki 高亮、行高亮 / diff、代码标题、复制按钮与超过 15 行自动折叠
 - 可选的 Waline 评论、单篇阅读量和页脚全站访问量
-- canonical、Open Graph / Twitter 元信息、JSON-LD BlogPosting、全文 RSS、`robots.txt` 与 sitemap（自动排除 `noindex` 页面）
+- canonical、Open Graph / Twitter 元信息、构建期自动为无 `heroImage` 文章生成的书封风格 OG PNG 卡片（`/og/<slug>.png`）、JSON-LD BlogPosting、全文 RSS、`robots.txt` 与 sitemap（自动排除 `noindex` 页面）
 - 根据 `site.lang` 自动切换中英文界面，并为中文标题与引用内置思源宋体支持
 
 ## 环境要求
@@ -97,17 +97,17 @@ pnpm theme:sync:ui
 
 站点的核心配置集中在 [src/site-config.ts](./src/site-config.ts)。文件有完整类型，大多数日常调整不用改组件。
 
-| 配置项           | 作用                                                          |
-| ---------------- | ------------------------------------------------------------- |
-| `site`           | 标题、作者、描述、语言、favicon、头像、分享图、默认配色和主题 |
-| `header.menu`    | 顶部导航                                                      |
-| `home`           | Hero 内容、最近文章数、教育经历、技能，以及标签 / 友链分区    |
-| `footer`         | 版权文字、页脚链接和社交链接                                  |
-| `blog.pageSize`  | 每页文章数量                                                  |
-| `search.enabled` | 是否显示搜索入口和搜索界面                                    |
-| `pageview`       | Waline 文章阅读量接口，以及可选的全站计数                     |
-| `comment`        | Waline 评论接口                                               |
-| `friends`        | `/links` 页面和首页（启用时）显示的友链                       |
+| 配置项           | 作用                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `site`           | 标题、作者、描述、语言、favicon、头像、分享图、默认配色和主题                                           |
+| `header.menu`    | 顶部导航                                                                                                |
+| `home`           | Hero 内容、最近文章数、教育经历、技能，以及标签 / 友链分区                                              |
+| `footer`         | 版权文字、页脚链接和社交链接                                                                            |
+| `blog`           | `blog.pageSize`（每页文章数量）与 `blog.staleDays`（文章时效提示天数阈值，默认 `365`，设为 `0` 可关闭） |
+| `search.enabled` | 是否显示搜索入口和搜索界面                                                                              |
+| `pageview`       | Waline 文章阅读量接口，以及可选的全站计数                                                               |
+| `comment`        | Waline 评论接口                                                                                         |
+| `friends`        | `/links` 页面和首页（启用时）显示的友链                                                                 |
 
 评论与计数是两组独立配置。需要两者时，把同一个 Waline 地址分别填入对应位置；端点留空即可关闭相应功能。评论区接近视口时才会加载。
 
@@ -130,7 +130,10 @@ heroImage: # 可选，本地资源路径相对于当前文件
   src: ../../assets/cover.png
   alt: '封面描述'
 tags: [astro, 写作]
+series: { name: '指南', order: 1 } # 可选；系列徽标与阅读顺序
 draft: false # 可选；不进列表和搜索，但仍能通过 URL 访问
+pinned: false # 可选；置顶到首页与博客列表顶部
+staleNotice: false # 可选；覆盖全局文章时效提示开关
 comment: true # 可选；单篇文章的评论开关
 ---
 
@@ -148,13 +151,18 @@ $$
 \int_0^1 x^2\,dx = \frac{1}{3}
 $$
 
+> [!TIP]
+> GitHub 风格 Callouts 支持 `NOTE`、`TIP`、`IMPORTANT`、`WARNING` 与 `CAUTION`[^1]。
+
+[^1]: 脚注支持悬停或点击悬浮预览，同时保留底部原位跳转链接。
+
 ```mermaid
 flowchart LR
   写作 --> 构建 --> 发布
 ```
 ````
 
-文章页内置 KaTeX。只有文章里出现 Mermaid 围栏代码块时，浏览器才会下载并渲染 Mermaid。
+KaTeX 与 Callouts 在构建期完成渲染。只有文章里出现 Mermaid 围栏代码块时，浏览器才会下载并渲染 Mermaid，图表也支持点击放大查看。
 
 ## 定制外观
 
@@ -172,8 +180,8 @@ src/
 ├── assets/styles/        # 设计令牌、全局样式与 Waline 样式
 ├── components/           # 导航、卡片、目录、评论等组件
 ├── layouts/              # 基础布局与文章布局
-├── pages/                # 首页、博客、标签、归档、友链、关于、搜索、RSS
-├── plugins/              # Markdown 图片和 Shiki 处理
+├── pages/                # 首页、博客、标签、归档、友链、关于、搜索、OG PNG、RSS
+├── plugins/              # Markdown 图片、Callouts 和 Shiki 处理
 ├── utils/                # URL、内容集合、阅读时长和主题工具
 └── content/blog/         # Markdown 文章
 ```

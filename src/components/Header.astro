@@ -5,9 +5,10 @@ import { withBase } from '@/utils'
 
 interface Props {
   hasLongOutline?: boolean
+  isPost?: boolean
 }
 
-const { hasLongOutline = false } = Astro.props
+const { hasLongOutline = false, isPost = false } = Astro.props
 const pathname = Astro.url.pathname
 
 function isActive(link: string): boolean {
@@ -60,7 +61,7 @@ function isActive(link: string): boolean {
       {config.search.enabled && (
         <a
           href={withBase('/search')}
-          title={ui('Search', '搜索')}
+          title={ui('Search (⌘K / /)', '搜索 (⌘K / /)')}
           aria-label={ui('Search', '搜索')}
           aria-current={isActive('/search') ? 'page' : undefined}
           class="icon-btn"
@@ -68,6 +69,17 @@ function isActive(link: string): boolean {
         >
           <span class="i-lucide-search size-5" aria-hidden="true" />
         </a>
+      )}
+      {isPost && (
+        <button
+          id="zen-toggle"
+          type="button"
+          class="icon-btn"
+          aria-label={ui('Zen reading mode (Z)', '专注阅读模式 (Z)')}
+          title={ui('Zen reading mode (Z)', '专注阅读模式 (Z)')}
+        >
+          <span class="i-lucide-maximize-2 size-4.5" aria-hidden="true" />
+        </button>
       )}
 
       <button

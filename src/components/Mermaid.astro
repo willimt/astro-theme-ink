@@ -26,6 +26,30 @@
     let seq = 0
     const diagrams: Array<{ container: HTMLDivElement; source: string; isFlowchart: boolean }> = []
 
+    const chinese = /^zh(?:-|$)/i.test(document.documentElement.lang)
+    const zoomLabel = chinese ? '放大图表' : 'Enlarge diagram'
+
+    const attachZoom = (container: HTMLDivElement) => {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'mermaid-zoom'
+      btn.setAttribute('aria-haspopup', 'dialog')
+      btn.setAttribute('aria-label', zoomLabel)
+      btn.title = zoomLabel
+      btn.innerHTML =
+        '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>'
+      btn.addEventListener('click', () => {
+        const svg = container.querySelector('svg')
+        if (!svg) return
+        document.dispatchEvent(
+          new CustomEvent('ink:lightbox-svg', {
+            detail: { svg, trigger: btn, caption: chinese ? 'Mermaid 图表' : 'Mermaid diagram' }
+          })
+        )
+      })
+      container.append(btn)
+    }
+
     for (const [index, block] of blocks.entries()) {
       // Shiki wraps <pre><code> alongside the title, language label and controls.
       const source = block.querySelector('pre > code')?.textContent?.trim()
@@ -38,6 +62,7 @@
           ? 'mermaid-diagram mermaid-flowchart not-prose'
           : 'mermaid-diagram not-prose'
         container.innerHTML = svg
+        attachZoom(container)
         block.replaceWith(container)
         diagrams.push({ container, source, isFlowchart })
       } catch (err) {
@@ -60,7 +85,12 @@
           try {
             const { svg } = await mermaid.render(`mermaid-re-${index}-${seq++}`, item.source)
             if (version !== renderVersion) return
-            item.container.innerHTML = svg
+            const existingSvg = item.container.querySelector('svg')
+            if (existingSvg) existingSvg.outerHTML = svg
+            else {
+              item.container.innerHTML = svg
+              attachZoom(item.container)
+            }
           } catch (err) {
             console.error('[mermaid] re-render failed:', err)
           }

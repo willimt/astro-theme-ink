@@ -7,12 +7,12 @@ import Pagination from '@/components/Pagination.astro'
 import PostCard from '@/components/PostCard.astro'
 import { config } from '@/site-config'
 import { ui } from '@/utils/locale'
-import { getBlogCollection, sortMDByDate } from '@/utils/server'
+import { getBlogCollection, sortPostsForList } from '@/utils/server'
 
 export const prerender = true
 
 export const getStaticPaths = (async ({ paginate }) => {
-  const posts = sortMDByDate(await getBlogCollection())
+  const posts = sortPostsForList(await getBlogCollection())
   return paginate(posts, { pageSize: config.blog.pageSize })
 }) satisfies GetStaticPaths
 

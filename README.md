@@ -26,16 +26,16 @@ The site is fully static. Build it once, then serve the generated files from any
 
 ## What is included
 
-- Blog pages with pagination, tags, yearly archives, RSS and sitemap
-- Local search supports multiple keywords, shareable queries and direct links to matching sections
-- Preview linked articles and sections in a desktop side panel or a mobile bottom sheet
+- Blog pages with pagination, pinned posts, series badges, tags, yearly archives (with colophon & zero-JS 52-week SVG writing heatmap), RSS and sitemap
+- Local search supports multiple keywords, shareable queries and direct links to matching sections, plus a global paper-feel command palette (`⌘K` / `Ctrl+K` / `/`) with quick actions
+- Preview linked articles and sections in a desktop side panel or a mobile bottom sheet, including automatic backlinks ("Notes linking here") and related posts
 - Light, dark and system themes, applied before first paint; warm ink and cool fresh palettes can be switched independently
 - A configuration-driven home page with recent posts, education, skills, tag cloud and friend-link sections
-- Sticky desktop table of contents, mobile table of contents, reading progress, reading-time estimates, and previous/next links
-- Responsive local cover images, lazy-loaded article images, and click-to-zoom image viewing
-- Markdown extras: KaTeX math, Mermaid diagrams, Shiki highlighting, line highlights/diffs, code titles, copy buttons and automatic folding after 15 lines
+- Sticky desktop table of contents, mobile table of contents, Zen reading mode (`z`), floating footnote popovers, optional stale-article notices, reading progress, reading-time estimates, and previous/next links
+- Responsive local cover images, lazy-loaded article images, and click-to-zoom lightbox for images and Mermaid diagrams
+- Markdown extras: GitHub-style Callouts (`> [!NOTE|TIP|IMPORTANT|WARNING|CAUTION]`), KaTeX math, Mermaid diagrams, Shiki highlighting, line highlights/diffs, code titles, copy buttons and automatic folding after 15 lines
 - Optional Waline comments, per-post page views and a footer-wide visit counter
-- Canonical URLs, Open Graph and Twitter metadata, JSON-LD BlogPosting data, RSS full text, `robots.txt` and sitemap generation (excluding `noindex` pages)
+- Canonical URLs, Open Graph and Twitter metadata, build-time dynamic book-cover OG PNG cards (`/og/<slug>.png`) when `heroImage` is omitted, JSON-LD BlogPosting data, RSS full text, `robots.txt` and sitemap generation (excluding `noindex` pages)
 - Automatic English/Chinese UI switching driven by `site.lang`, plus Noto Serif SC support for CJK headings and quotes
 
 ## Requirements
@@ -97,17 +97,17 @@ It opens `http://127.0.0.1:4175`. After previewing file changes, generate a visu
 
 Core site settings live in [src/site-config.ts](./src/site-config.ts). The file is typed, and most day-to-day changes belong there rather than in a component.
 
-| Section          | Controls                                                                                       |
-| ---------------- | ---------------------------------------------------------------------------------------------- |
-| `site`           | Title, author, description, language, favicon, avatar, social image, default palette and theme |
-| `header.menu`    | Header navigation                                                                              |
-| `home`           | Hero content, recent-post count, education, skills, and optional tag/friend sections           |
-| `footer`         | Copyright text, footer links and social links                                                  |
-| `blog.pageSize`  | Number of posts per blog page                                                                  |
-| `search.enabled` | Whether the search entry point and search UI are shown                                         |
-| `pageview`       | Waline endpoint for article views and the optional site-wide counter                           |
-| `comment`        | Waline endpoint for comments                                                                   |
-| `friends`        | Items displayed on the `/links` page and, when enabled, on the home page                       |
+| Section          | Controls                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------ |
+| `site`           | Title, author, description, language, favicon, avatar, social image, default palette and theme         |
+| `header.menu`    | Header navigation                                                                                      |
+| `home`           | Hero content, recent-post count, education, skills, and optional tag/friend sections                   |
+| `footer`         | Copyright text, footer links and social links                                                          |
+| `blog`           | `blog.pageSize` (posts per page) and `blog.staleDays` (age threshold; defaults to `365`, `0` disables) |
+| `search.enabled` | Whether the search entry point and search UI are shown                                                 |
+| `pageview`       | Waline endpoint for article views and the optional site-wide counter                                   |
+| `comment`        | Waline endpoint for comments                                                                           |
+| `friends`        | Items displayed on the `/links` page and, when enabled, on the home page                               |
 
 Comments and counters are deliberately separate settings. Point both at the same Waline server if you want both features; leave either endpoint empty to disable that feature. Comments are loaded only when their section approaches the viewport.
 
@@ -130,7 +130,10 @@ heroImage: # optional local asset, relative to this file
   src: ../../assets/cover.png
   alt: 'Cover description'
 tags: [astro, writing]
+series: { name: 'Guide', order: 1 } # optional; series badge and reading order
 draft: false # optional; hidden from lists and search, still reachable by URL
+pinned: false # optional; pin to the top of home and blog lists
+staleNotice: false # optional; override the automatic stale-article notice
 comment: true # optional; per-post comment switch
 ---
 
@@ -148,13 +151,18 @@ $$
 \int_0^1 x^2\,dx = \frac{1}{3}
 $$
 
+> [!TIP]
+> GitHub-style Callouts support `NOTE`, `TIP`, `IMPORTANT`, `WARNING`, and `CAUTION`[^1].
+
+[^1]: Footnotes preview inline on hover or click, while keeping the jump link at the bottom.
+
 ```mermaid
 flowchart LR
   Write --> Build --> Publish
 ```
 ````
 
-KaTeX is available on post pages. Mermaid is fetched and rendered in the browser only for a post that contains a Mermaid fence.
+KaTeX and Callouts are rendered at build time. Mermaid is fetched and rendered in the browser only for a post that contains a Mermaid fence, and diagrams can be clicked to zoom in the lightbox.
 
 ## Customize the look
 
@@ -172,8 +180,8 @@ src/
 ├── assets/styles/        # tokens and global/Waline styles
 ├── components/           # navigation, cards, TOC, comments and utilities
 ├── layouts/              # base and post layouts
-├── pages/                # home, blog, tags, archives, links, about, search, RSS
-├── plugins/              # Markdown image and Shiki transforms
+├── pages/                # home, blog, tags, archives, links, about, search, OG PNGs, RSS
+├── plugins/              # Markdown image, Callouts and Shiki transforms
 ├── utils/                # URLs, collections, reading time and theme helpers
 └── content/blog/         # Markdown posts
 ```

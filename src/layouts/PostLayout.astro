@@ -6,6 +6,7 @@ import type { CollectionEntry } from 'astro:content'
 
 import BaseLayout from './BaseLayout.astro'
 import Comment from '@/components/Comment.astro'
+import FootnotePopover from '@/components/FootnotePopover.astro'
 import Mermaid from '@/components/Mermaid.astro'
 import Pageview from '@/components/Pageview.astro'
 import SideReading from '@/components/SideReading.astro'
@@ -13,7 +14,8 @@ import TOC from '@/components/TOC.astro'
 import { config } from '@/site-config'
 import { formatDate, tagUrl, withBase } from '@/utils'
 import { getBlogCollection, postUrl, sortMDByDate } from '@/utils/server'
-import { getSeriesNavigation } from '@/utils/post-navigation'
+import { getRelatedPosts, getSeriesNavigation } from '@/utils/post-navigation'
+import { articleBacklinks } from '@/utils/side-reading'
 import { articleLanguage, readingTimeLabel, siteLanguage, ui } from '@/utils/locale'
 
 interface Props {
@@ -38,6 +40,29 @@ const index = allPosts.findIndex((p) => p.id === post.id)
 const previousPost = series ? series.previous : allPosts[index - 1]
 const nextPost = series ? series.next : index >= 0 ? allPosts[index + 1] : undefined
 
+const articleList = allPosts.map((entry) => ({
+  path: postUrl(entry.id),
+  aliases: entry.data.aliases.map(withBase),
+  title: entry.data.title,
+  language: articleLanguage(entry.data.language),
+  description: entry.data.description,
+  html: entry.rendered?.html
+}))
+const backlinks = articleBacklinks(Astro.url, Astro.site, articleList)
+const relatedPosts = getRelatedPosts(
+  post,
+  allPosts.filter((p) => p.id !== previousPost?.id && p.id !== nextPost?.id),
+  3
+)
+
+const staleDays = config.blog.staleDays ?? 365
+const ageDays = Math.floor((Date.now() - (updated ?? published).getTime()) / 86_400_000)
+const ageYears = Math.max(1, Math.floor(ageDays / 365))
+const showStaleNotice =
+  data.staleNotice === true || (staleDays > 0 && data.staleNotice !== false && ageDays >= staleDays)
+
+const postSlug = post.id.replace(/\/index$/, '')
+const fallbackOg = withBase(`/og/${postSlug.split('/').map(encodeURIComponent).join('/')}.png`)
 const canonical = new URL(postUrl(post.id), Astro.site ?? 'https://example.com')
 const cover = data.heroImage
 const shareCover =
@@ -48,7 +73,7 @@ const shareCover =
     format: 'jpeg'
   }))
 // Astro's image service already includes the deployment base in its output URL.
-const shareImage = new URL(shareCover?.src ?? withBase(config.site.ogImage), canonical).href
+const shareImage = new URL(shareCover?.src ?? fallbackOg, canonical).href
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -67,9 +92,10 @@ const jsonLd = {
 <BaseLayout
   title={data.title}
   {hasLongOutline}
+  isPost
   description={data.description}
   ogImage={shareImage}
-  ogImageAlt={cover ? (cover.alt ?? data.title) : undefined}
+  ogImageAlt={cover ? (cover.alt ?? data.title) : data.title}
   noindex={data.draft}
   date={published}
   modifiedDate={updated}
@@ -77,10 +103,23 @@ const jsonLd = {
 >
   <!-- Reading progress -->
   <div id="reading-progress" aria-hidden="true"></div>
+  <button
+    id="zen-exit"
+    type="button"
+    lang={siteLanguage}
+    aria-label={ui('Exit Zen mode (Esc)', '退出专注阅读 (Esc)')}
+    title={ui('Exit Zen mode (Esc)', '退出专注阅读 (Esc)')}
+  >
+    <span class="i-lucide-minimize-2 size-3.5" aria-hidden="true" />
+    <span>{ui('Exit Zen', '退出专注')}</span>
+  </button>
 
   <!-- No entrance animation here: the full article appears immediately
        (an opacity-0 fade-in reads as a dark flash on heavy pages). -->
-  <div class="mx-auto max-w-[45rem] xl:grid xl:max-w-none xl:grid-cols-[minmax(0,1fr)_12.5rem] xl:gap-10">
+  <div
+    data-post-shell
+    class="mx-auto max-w-[45rem] xl:grid xl:max-w-none xl:grid-cols-[minmax(0,1fr)_12.5rem] xl:gap-10"
+  >
     <article lang={language} class="min-w-0 xl:col-start-1 xl:row-start-1">
       <!-- Post header -->
       <header class="mb-6 xl:mb-9">
@@ -186,11 +225,23 @@ const jsonLd = {
       )}
 
       <!-- Article body -->
+      {showStaleNotice && (
+        <aside
+          lang={siteLanguage}
+          class="not-prose mb-7 border-s-2 border-accent/45 ps-4 text-xs leading-relaxed text-ink-soft"
+        >
+          {ui(
+            `This note was last updated over ${ageYears} ${ageYears === 1 ? 'year' : 'years'} ago (${formatDate(updated ?? published)}). Some details or commands may have evolved since then.`,
+            `本文最后更新于 ${ageYears} 年前（${formatDate(updated ?? published)}），部分步骤、接口或环境可能已发生变化。`
+          )}
+        </aside>
+      )}
       <div class="prose prose-fill" data-reading-body>
         <slot />
       </div>
+      <FootnotePopover />
       <Mermaid />
-      <SideReading {post} posts={allPosts} />
+      <SideReading {post} posts={allPosts} extraHrefs={backlinks.map((item) => item.path)} />
 
       <!-- Post footer -->
       <footer lang={siteLanguage} class="not-prose mt-14 border-t border-line pt-6">
@@ -211,6 +262,71 @@ const jsonLd = {
             {ui('Back to top', '返回顶部')}
           </a>
         </div>
+
+        <!-- Backlinks (mentioned in other notes) -->
+        {backlinks.length > 0 && (
+          <section
+            class="mt-8 border-t border-line/60 pt-5"
+            aria-label={ui('Mentioned in', '提及本文的笔记')}
+            data-side-reading-scope
+          >
+            <h2 class="mb-2.5 text-xs font-medium uppercase tracking-[0.14em] text-ink-soft">
+              {ui('Mentioned in', '提及本文的笔记')}
+            </h2>
+            <ul class="flex flex-col gap-1.5 text-sm">
+              {backlinks.map((item) => (
+                <li class="flex items-baseline gap-2">
+                  <span
+                    class="i-lucide-corner-down-right size-3.5 shrink-0 translate-y-[2px] text-ink-soft"
+                    aria-hidden="true"
+                  />
+                  <span class="min-w-0">
+                    <a
+                      href={item.path}
+                      lang={item.language}
+                      class="link-ink font-medium"
+                      data-astro-prefetch
+                    >
+                      {item.title}
+                    </a>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <!-- Related posts -->
+        {relatedPosts.length > 0 && (
+          <section
+            class="mt-8 border-t border-line/60 pt-5"
+            aria-label={ui('Related reading', '延伸阅读')}
+          >
+            <h2 class="mb-2.5 text-xs font-medium uppercase tracking-[0.14em] text-ink-soft">
+              {ui('Related reading', '延伸阅读')}
+            </h2>
+            <ul class="flex flex-col gap-1.5 text-sm">
+              {relatedPosts.map((item) => (
+                <li class="flex items-baseline justify-between gap-4">
+                  <a
+                    href={postUrl(item.id)}
+                    lang={articleLanguage(item.data.language)}
+                    class="link-ink min-w-0 truncate font-medium"
+                    data-astro-prefetch
+                  >
+                    {item.data.title}
+                  </a>
+                  <time
+                    datetime={item.data.publishDate.toISOString()}
+                    class="shrink-0 font-mono text-xs text-ink-soft tabular-nums"
+                  >
+                    {formatDate(item.data.publishDate)}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <!-- Prev / next -->
         {(previousPost || nextPost) && (
@@ -332,4 +448,33 @@ const jsonLd = {
     if (header) sizes.observe(header)
     update()
   }
+
+  const zenToggle = document.getElementById('zen-toggle')
+  const zenExit = document.getElementById('zen-exit')
+  const toggleZen = (force?: boolean) => {
+    document.documentElement.classList.toggle('zen-mode', force)
+  }
+  zenToggle?.addEventListener('click', () => toggleZen())
+  zenExit?.addEventListener('click', () => toggleZen(false))
+
+  const isEditable = (target: EventTarget | null) =>
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && document.documentElement.classList.contains('zen-mode')) {
+      if (!document.querySelector('dialog[open]')) toggleZen(false)
+      return
+    }
+    if (
+      event.key.toLowerCase() === 'z' &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !isEditable(event.target) &&
+      !document.querySelector('dialog[open]')
+    ) {
+      toggleZen()
+    }
+  })
 </script>

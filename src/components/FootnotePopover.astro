@@ -1,0 +1,212 @@
+---
+import { siteLanguage, ui } from '@/utils/locale'
+---
+
+<div
+  id="footnote-popover"
+  lang={siteLanguage}
+  role="dialog"
+  aria-label={ui('Footnote', '脚注')}
+  data-jump-label={ui('Jump to footnote', '跳到文末脚注')}
+  data-close-label={ui('Close footnote', '关闭脚注')}
+  hidden
+>
+  <div class="fn-body"></div>
+  <footer class="fn-footer">
+    <a class="fn-jump link-ink" href="#">
+      {ui('Jump to footnote', '跳到文末脚注')}
+    </a>
+    <button type="button" class="fn-close" aria-label={ui('Close footnote', '关闭脚注')}>
+      <span aria-hidden="true" class="i-lucide-x size-3.5"></span>
+    </button>
+  </footer>
+</div>
+
+<style is:global>
+  #footnote-popover {
+    position: fixed;
+    z-index: 45;
+    width: min(26rem, calc(100vw - 1.5rem));
+    max-height: min(18rem, 42dvh);
+    display: flex;
+    flex-direction: column;
+    border: 1px solid hsl(var(--line));
+    border-radius: calc(var(--radius) * 1.25);
+    background: hsl(var(--paper));
+    color: var(--ink-body);
+    box-shadow:
+      0 4px 12px hsl(var(--ink) / 0.08),
+      0 18px 40px -12px hsl(var(--ink) / 0.18);
+    font-size: 0.9rem;
+    line-height: 1.65;
+  }
+  #footnote-popover[hidden] {
+    display: none;
+  }
+  #footnote-popover .fn-body {
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0.85rem 1rem 0.65rem;
+  }
+  #footnote-popover .fn-body p {
+    margin: 0;
+  }
+  #footnote-popover .fn-body p + p {
+    margin-top: 0.5rem;
+  }
+  #footnote-popover .fn-body a {
+    color: hsl(var(--ink));
+    text-decoration: underline;
+    text-decoration-color: hsl(var(--accent) / 0.45);
+    text-underline-offset: 0.16em;
+  }
+  #footnote-popover .fn-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0.75rem 0.55rem 1rem;
+    border-top: 1px solid hsl(var(--line) / 0.7);
+    font-size: 0.75rem;
+    color: hsl(var(--ink-soft));
+  }
+  #footnote-popover .fn-close {
+    display: inline-grid;
+    place-items: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    border-radius: 0.375rem;
+    color: hsl(var(--ink-soft));
+  }
+  #footnote-popover .fn-close:hover,
+  #footnote-popover .fn-close:focus-visible {
+    background: hsl(var(--wash));
+    color: hsl(var(--accent));
+  }
+  @media print {
+    #footnote-popover {
+      display: none !important;
+    }
+  }
+</style>
+
+<script>
+  const popover = document.getElementById('footnote-popover') as HTMLDivElement | null
+  const refs = document.querySelectorAll<HTMLAnchorElement>(
+    '[data-reading-body] a[data-footnote-ref]'
+  )
+  if (popover && refs.length > 0) {
+    const body = popover.querySelector<HTMLDivElement>('.fn-body')!
+    const jump = popover.querySelector<HTMLAnchorElement>('.fn-jump')!
+    const closeBtn = popover.querySelector<HTMLButtonElement>('.fn-close')!
+    let activeRef: HTMLAnchorElement | null = null
+    let pinned = false
+    let hoverTimer: number | undefined
+
+    const targetFor = (ref: HTMLAnchorElement) => {
+      const href = ref.getAttribute('href') ?? ''
+      if (!href.startsWith('#')) return null
+      const id = decodeURIComponent(href.slice(1))
+      return document.getElementById(id)
+    }
+
+    const positionPopover = (ref: HTMLAnchorElement) => {
+      const rect = ref.getBoundingClientRect()
+      const popRect = popover.getBoundingClientRect()
+      const pad = 12
+      const left = Math.max(
+        pad,
+        Math.min(
+          window.innerWidth - popRect.width - pad,
+          rect.left + rect.width / 2 - popRect.width / 2
+        )
+      )
+      const fitsBelow = rect.bottom + 8 + popRect.height <= window.innerHeight - pad
+      const top = fitsBelow ? rect.bottom + 8 : Math.max(pad, rect.top - popRect.height - 8)
+      popover.style.left = `${left}px`
+      popover.style.top = `${top}px`
+    }
+
+    const openFor = (ref: HTMLAnchorElement, pin: boolean) => {
+      const target = targetFor(ref)
+      if (!target) return
+      const clone = target.cloneNode(true) as HTMLElement
+      for (const backref of clone.querySelectorAll('a[data-footnote-backref]')) backref.remove()
+      body.replaceChildren(...clone.childNodes)
+      jump.href = ref.getAttribute('href')!
+      activeRef = ref
+      pinned = pin
+      popover.hidden = false
+      positionPopover(ref)
+    }
+
+    const hide = (restoreFocus = false) => {
+      window.clearTimeout(hoverTimer)
+      if (popover.hidden) return
+      popover.hidden = true
+      const ref = activeRef
+      activeRef = null
+      pinned = false
+      if (restoreFocus) ref?.focus({ preventScroll: true })
+    }
+
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)')
+
+    for (const ref of refs) {
+      ref.addEventListener('click', (event) => {
+        event.preventDefault()
+        if (activeRef === ref && pinned) {
+          hide(true)
+          return
+        }
+        openFor(ref, true)
+        closeBtn.focus({ preventScroll: true })
+      })
+      ref.addEventListener('mouseenter', () => {
+        if (!finePointer.matches || pinned) return
+        window.clearTimeout(hoverTimer)
+        hoverTimer = window.setTimeout(() => openFor(ref, false), 180)
+      })
+      ref.addEventListener('mouseleave', () => {
+        if (!finePointer.matches || pinned) return
+        window.clearTimeout(hoverTimer)
+        hoverTimer = window.setTimeout(() => {
+          if (!popover.matches(':hover')) hide()
+        }, 180)
+      })
+    }
+
+    popover.addEventListener('mouseleave', () => {
+      if (!finePointer.matches || pinned) return
+      window.clearTimeout(hoverTimer)
+      hoverTimer = window.setTimeout(() => hide(), 160)
+    })
+
+    closeBtn.addEventListener('click', () => hide(true))
+    jump.addEventListener('click', () => hide(false))
+
+    document.addEventListener('click', (event) => {
+      if (popover.hidden || !(event.target instanceof Node)) return
+      if (popover.contains(event.target) || activeRef?.contains(event.target)) return
+      hide(false)
+    })
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !popover.hidden) {
+        event.preventDefault()
+        hide(true)
+      }
+    })
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!popover.hidden && activeRef) positionPopover(activeRef)
+      },
+      { passive: true }
+    )
+    window.addEventListener('resize', () => {
+      if (!popover.hidden && activeRef) positionPopover(activeRef)
+    })
+  }
+</script>

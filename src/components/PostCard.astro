@@ -33,11 +33,29 @@ const minutesRead = getPostReadingTime(post)
   </h2>
 
   <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-ink-soft">
+    {data.pinned && (
+      <>
+        <span lang={siteLanguage} class="inline-flex items-center gap-1 font-medium text-accent">
+          <span class="i-lucide-pin size-3" aria-hidden="true" />
+          {ui('Pinned', '置顶')}
+        </span>
+        <span aria-hidden="true">·</span>
+      </>
+    )}
     <time datetime={date.toISOString()} class="tabular-nums">
       {formatDate(date)}
     </time>
     <span aria-hidden="true">·</span>
     <span>{readingTimeLabel(minutesRead)}</span>
+    {data.series && (
+      <>
+        <span aria-hidden="true">·</span>
+        <span class="inline-flex items-center gap-1">
+          <span class="i-lucide-book-open size-3" aria-hidden="true" />
+          <span lang={language}>{data.series.name}</span> #{data.series.order}
+        </span>
+      </>
+    )}
   </div>
 
   <p lang={language} class="line-clamp-2 text-sm leading-relaxed text-ink-body">

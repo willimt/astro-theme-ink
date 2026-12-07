@@ -4,12 +4,12 @@ import PostCard from '@/components/PostCard.astro'
 import { SOCIAL_ICONS, tagUrl, withBase } from '@/utils'
 import { config } from '@/site-config'
 import { ui } from '@/utils/locale'
-import { getBlogCollection, getUniqueTagsWithCount, sortMDByDate } from '@/utils/server'
+import { getBlogCollection, getUniqueTagsWithCount, sortPostsForList } from '@/utils/server'
 
 const { hero, recentPosts, education = [], skills = [], showTags, showFriends } = config.home
 const introduction = (hero.summary ?? hero.about.split(/\n\s*\n/)[0] ?? '').trim()
 
-const posts = sortMDByDate(await getBlogCollection())
+const posts = sortPostsForList(await getBlogCollection())
 const recent = recentPosts > 0 ? posts.slice(0, Math.min(recentPosts, 5)) : []
 const tags = getUniqueTagsWithCount(posts).slice(0, 12)
 

@@ -27,7 +27,8 @@
     overflow: auto;
     overscroll-behavior: contain;
   }
-  .lb-dialog img {
+  .lb-dialog img,
+  .lb-dialog .lb-svg {
     flex: none;
     margin: auto;
     width: auto;
@@ -39,7 +40,12 @@
     box-shadow: 0 0 0 1px hsl(var(--line) / 0.8);
     cursor: default;
   }
-  .lb-stage[data-original] img {
+  .lb-dialog .lb-svg {
+    padding: 1rem;
+    background: hsl(var(--paper));
+  }
+  .lb-stage[data-original] img,
+  .lb-stage[data-original] .lb-svg {
     width: var(--lb-width);
     max-width: none;
     max-height: none;
@@ -229,6 +235,104 @@
     observer.observe(stage)
     updateZoom()
   }
+  const openSvg = (svg: SVGSVGElement, trigger: HTMLButtonElement, caption: string) => {
+    if (document.querySelector('.lb-dialog')) return
+    const dialog = document.createElement('dialog')
+    dialog.className = 'lb-dialog'
+    dialog.setAttribute('aria-label', label('Diagram preview', '图表预览'))
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
+    const previousOverflow = document.body.style.overflow
+    const previousPadding = document.body.style.paddingRight
+    const bodyPadding = parseFloat(getComputedStyle(document.body).paddingRight) || 0
+    const cleanup = () => {
+      if (!dialog.isConnected) return
+      observer.disconnect()
+      document.body.style.overflow = previousOverflow
+      document.body.style.paddingRight = previousPadding
+      dialog.remove()
+      trigger.focus({ preventScroll: true })
+    }
+    const dismiss = () => {
+      dialog.close()
+      cleanup()
+    }
+    const clone = svg.cloneNode(true) as SVGSVGElement
+    clone.classList.add('lb-svg')
+    const box = svg.viewBox?.baseVal
+    const svgWidth = Math.max(Math.round(box?.width || svg.getBoundingClientRect().width || 800), 1)
+    const svgHeight = Math.max(
+      Math.round(box?.height || svg.getBoundingClientRect().height || 400),
+      1
+    )
+    clone.removeAttribute('style')
+    const stage = document.createElement('div')
+    stage.className = 'lb-stage'
+    stage.setAttribute('role', 'region')
+    stage.setAttribute('aria-label', label('Diagram', '图表'))
+    stage.append(clone)
+    const toolbar = document.createElement('div')
+    toolbar.className = 'lb-toolbar'
+    const zoom = document.createElement('button')
+    zoom.type = 'button'
+    zoom.className = 'lb-zoom'
+    zoom.hidden = true
+    const updateZoom = () => {
+      const ratio = svgHeight / svgWidth
+      zoom.hidden = svgWidth <= stage.clientWidth && svgWidth * ratio <= stage.clientHeight
+      if (zoom.hidden) stage.removeAttribute('data-original')
+      const original = stage.hasAttribute('data-original')
+      stage.style.setProperty('--lb-width', `${svgWidth}px`)
+      zoom.textContent = original
+        ? label('Fit to screen', '适应屏幕')
+        : label('Original size', '原尺寸')
+      stage.tabIndex = original ? 0 : -1
+      if (!original) stage.scrollTo(0, 0)
+    }
+    zoom.addEventListener('click', () => {
+      stage.toggleAttribute('data-original')
+      updateZoom()
+      if (stage.hasAttribute('data-original')) stage.focus({ preventScroll: true })
+    })
+    const observer = new ResizeObserver(updateZoom)
+    const close = document.createElement('button')
+    close.className = 'lb-close'
+    close.type = 'button'
+    close.setAttribute('aria-label', label('Close diagram preview', '关闭图表预览'))
+    close.autofocus = true
+    close.innerHTML =
+      '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>'
+    close.addEventListener('click', dismiss)
+    toolbar.append(zoom, close)
+    dialog.append(toolbar, stage)
+    if (caption) {
+      const captionNode = document.createElement('p')
+      captionNode.id = 'lightbox-caption'
+      captionNode.className = 'lb-caption'
+      captionNode.textContent = caption
+      dialog.setAttribute('aria-describedby', captionNode.id)
+      dialog.append(captionNode)
+    }
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog || event.target === stage) dismiss()
+    })
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault()
+      dismiss()
+    })
+    dialog.addEventListener('close', cleanup, { once: true })
+    document.body.style.overflow = 'hidden'
+    document.body.style.paddingRight = `${bodyPadding + scrollbarWidth}px`
+    document.body.append(dialog)
+    dialog.showModal()
+    observer.observe(stage)
+    updateZoom()
+  }
+  document.addEventListener('ink:lightbox-svg', (event) => {
+    const detail = (
+      event as CustomEvent<{ svg?: SVGSVGElement; trigger?: HTMLButtonElement; caption?: string }>
+    ).detail
+    if (detail?.svg && detail?.trigger) openSvg(detail.svg, detail.trigger, detail.caption ?? '')
+  })
   document.querySelectorAll<HTMLImageElement>('.prose img').forEach((img) => {
     // Preserve linked images and existing interactive wrappers.
     if (img.closest('a, button')) return

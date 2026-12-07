@@ -8,8 +8,9 @@ import { articlePreviews } from '@/utils/side-reading'
 interface Props {
   post: Post
   posts: Post[]
+  extraHrefs?: string[]
 }
-const { post, posts } = Astro.props
+const { post, posts, extraHrefs = [] } = Astro.props
 const previews = articlePreviews(
   post.rendered?.html ?? '',
   Astro.url,
@@ -21,7 +22,8 @@ const previews = articlePreviews(
     language: articleLanguage(entry.data.language),
     description: entry.data.description,
     html: entry.rendered?.html
-  }))
+  })),
+  extraHrefs
 )
 const label = ui('Preview article', '旁读文章')
 ---
@@ -218,7 +220,7 @@ const label = ui('Preview article', '旁读文章')
 
     let trigger: HTMLButtonElement | undefined
     for (const link of document.querySelectorAll<HTMLAnchorElement>(
-      '[data-reading-body] a[href]'
+      '[data-reading-body] a[href], [data-side-reading-scope] a[href]'
     )) {
       const preview = byHref.get(link.getAttribute('href')!)
       if (

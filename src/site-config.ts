@@ -104,6 +104,8 @@ export interface Config {
   }
   blog: {
     pageSize: number
+    /** Show a gentle age notice on articles older than this many days (0 disables). */
+    staleDays?: number
   }
   /** Home page content (config-driven sections) */
   home: HomeConfig
@@ -166,7 +168,8 @@ export const config: Config = {
   },
 
   blog: {
-    pageSize: 8
+    pageSize: 8,
+    staleDays: 365
   },
 
   // Home page content — edit this and the sections render automatically

@@ -28,6 +28,15 @@ export function sortMDByDate(posts: Post[]): Post[] {
   return [...posts].sort((a, b) => b.data.publishDate.getTime() - a.data.publishDate.getTime())
 }
 
+/** Pinned posts first, then newest first (used on Home and /blog lists). */
+export function sortPostsForList(posts: Post[]): Post[] {
+  return [...posts].sort(
+    (a, b) =>
+      Number(Boolean(b.data.pinned)) - Number(Boolean(a.data.pinned)) ||
+      b.data.publishDate.getTime() - a.data.publishDate.getTime()
+  )
+}
+
 /** `[tag, count]` pairs, most-used first. */
 export function getUniqueTagsWithCount(posts: Post[]): [string, number][] {
   const counts = new Map<string, number>()

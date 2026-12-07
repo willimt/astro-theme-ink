@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   getPostAliases,
+  getRelatedPosts,
   getSeriesNavigation,
   tagSlug,
   tagUrl
@@ -74,4 +75,38 @@ test('tagSlug and tagUrl safely normalize slashes and encode special characters'
   assert.equal(tagUrl('c++'), '/tags/c%2B%2B')
   assert.equal(tagUrl('主题'), '/tags/%E4%B8%BB%E9%A2%98')
   assert.equal(tagUrl('c#', '/astro-theme-ink/'), '/astro-theme-ink/tags/c%23')
+})
+
+test('getRelatedPosts scores shared tags and series, breaking ties by publishDate', () => {
+  const target = entry('current', {
+    tags: ['astro', 'unocss'],
+    series: { name: 'Guide', order: 1 },
+    publishDate: new Date('2026-08-01')
+  })
+  const twoTags = entry('two-tags', {
+    tags: ['astro', 'unocss'],
+    publishDate: new Date('2026-05-01')
+  })
+  const oneTagSeries = entry('tag-series', {
+    tags: ['astro'],
+    series: { name: 'Guide', order: 2 },
+    publishDate: new Date('2026-07-01')
+  })
+  const oneTagNewer = entry('tag-newer', {
+    tags: ['astro'],
+    publishDate: new Date('2026-09-01')
+  })
+  const unrelated = entry('unrelated', {
+    tags: ['life'],
+    publishDate: new Date('2026-10-01')
+  })
+  const related = getRelatedPosts(
+    target,
+    [target, unrelated, oneTagNewer, oneTagSeries, twoTags],
+    3
+  )
+  assert.deepEqual(
+    related.map((p) => p.id),
+    ['two-tags', 'tag-series', 'tag-newer']
+  )
 })

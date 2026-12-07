@@ -14,6 +14,7 @@ const directories = [
   'src/utils/',
   'src/scripts/',
   'src/pages/blog/',
+  'src/pages/og/',
   'src/pages/tags/',
   'src/pages/search/',
   'src/pages/archives/',
